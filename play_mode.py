@@ -19,7 +19,7 @@ from exit_gate import ExitGate
 from score import Score
 from thief import Thief
 from thief_director import ThiefDirector
-import stage1
+import stages
 import camera
 from config import SCREEN_H
 
@@ -33,6 +33,9 @@ exit_gate = None
 score = None
 thieves = None
 mouse_screen = (0, 0)     # 마우스 화면 좌표 (pico2d 기준, 아래가 0)
+stage_no = 0              # 지금 스테이지 (stages.STAGES 의 번호)
+carry = None              # 앞 스테이지에서 이어받는 점수 기록 (새 게임이면 None)
+stage = None
 
 
 def handle_events():
@@ -53,34 +56,37 @@ def handle_events():
 
 
 def init():
-    global player, background, items, pedestals, hud, enemies, exit_gate, score, thieves
-    background = Background(stage1.FOLDER)
+    global player, background, items, pedestals, hud, enemies, exit_gate, score, thieves, stage
+    stage = stages.STAGES[stage_no]
+    background = Background(stage.FOLDER)
     game_world.add_object(background, 0)
     camera.set_bounds(background.pixel_w, background.pixel_h)
-    collision = CollisionMap(stage1.FOLDER)
-    overlays = OverlaySet(stage1.FOLDER)
+    collision = CollisionMap(stage.FOLDER)
+    overlays = OverlaySet(stage.FOLDER)
     game_world.extra_sources.append(overlays.visible)    # 건물 윗부분이 캐릭터를 가리게
     Body.collision = Bullet.collision = ThrownUI.collision = collision
     pathfind.build(collision)          # 적 길찾기 격자 (맵마다 한 번)
-    exit_gate = ExitGate(*random.choice(stage1.EXIT_CANDIDATES))
+    exit_gate = ExitGate(*random.choice(stage.EXIT_CANDIDATES))
     game_world.add_object(exit_gate, 1)
-    items = [ITEM_CLASSES[k](x, y) for k, x, y in stage1.build_items()]
+    items = [ITEM_CLASSES[k](x, y) for k, x, y in stage.build_items()]
     game_world.add_objects(items, 1)
     Player.items = UIItem.all = items
     score = Score(items)
+    if carry:
+        score.load(carry)                 # 점수·처치 수·최대 콤보·되찾은 UI 는 다음 스테이지로 이어짐 (PRD 2.2.2)
     Enemy.score = score
     score.chasing = lambda: any(t.state == 'flee' for t in Enemy.group if t.who == 'thief')
-    pedestals = [UIPedestal(x, y) for x, y in stage1.build_pedestals()]
+    pedestals = [UIPedestal(x, y) for x, y in stage.build_pedestals()]
     game_world.add_objects(pedestals, 1)
     Body.pedestals = pedestals
     for ped in pedestals:
         pathfind.nav.block_rect(*ped.get_bb())
     Bullet.obstacles = pedestals
-    enemies = [Grunt(x, y) for x, y in stage1.build_grunts()]
+    enemies = [Grunt(x, y) for x, y in stage.build_grunts()]
     game_world.add_objects(enemies, 1)
     Enemy.group = enemies
     Bullet.targets = ThrownUI.targets = enemies
-    player = Player(*stage1.PLAYER_START)
+    player = Player(*stage.PLAYER_START)
     game_world.add_object(player, 1)
     Enemy.target = player
     Enemy.drop_pool = [k for k, c in ITEM_CLASSES.items() if c.is_enemy_ui]
@@ -92,10 +98,10 @@ def init():
     Thief.on_steal = on_thief_steal
     Thief.on_escape = on_thief_escape
     Thief.leave_trail = lambda: 'minimap' not in hud.active_kinds()
-    thieves = ThiefDirector(player, stage1.THIEF_SPAWNS)
+    thieves = ThiefDirector(player, stage.THIEF_SPAWNS)
     thieves.on_appear = on_thief_appear
     game_world.add_object(thieves, 0)
-    hud = HUD(player, items, pedestals, f'{stage1.FOLDER}/minimap.png', background.pixel_w, background.pixel_h)
+    hud = HUD(player, items, pedestals, f'{stage.FOLDER}/minimap.png', background.pixel_w, background.pixel_h)
     hud.score = score
     hud.enemies = Enemy.group
     hud.exit_gate = exit_gate

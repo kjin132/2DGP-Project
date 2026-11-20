@@ -23,6 +23,14 @@ class Score:
         self.recovered = 0          # 도둑에게서 되찾은 UI 수 (결과 화면용)
         self.chasing = lambda: False   # 도둑이 UI 를 들고 달아나는 중인지, play_mode 가 채워 줌
 
+    def save(self):
+        """다음 스테이지로 넘길 기록"""
+        return dict(value=self.value, kills=self.kills, max_combo=self.max_combo, recovered=self.recovered)
+
+    def load(self, d):
+        self.value, self.kills = d['value'], d['kills']
+        self.max_combo, self.recovered = d['max_combo'], d['recovered']
+
     # ---------- 켜진 UI ----------
     def board_active(self):
         """진짜 점수판이 켜져 있어야 점수가 쌓임 (가짜 점수판은 쌓이는 척만 함)"""
