@@ -48,6 +48,16 @@ GRUNT_ATTACK_SPEED = 2.0   # 공격 동작 재생 배속
 GRUNT_HIT_FRAME = 21       # 칼이 앞으로 나가는 장면 (이때 맞음)
 GRUNT_ATTACK_COOL = 0.6    # 한 번 휘두른 뒤 쉬는 시간
 
+# 다이너마이트 광부 (PRD 2.5 Breaker)
+MINER_THROW_RANGE = 360    # 이 거리 안이면 다이너마이트를 던짐
+MINER_AWARE_DIST = 560     # 이 거리 안의 거치대·바닥 UI 는 (보이지 않아도) 노리고 다가감
+MINER_THROW_COOL = 2.4     # 한 번 던진 뒤 쉬는 시간
+MINER_RELEASE_FRAME = 30   # 던지기 시트에서 손을 떠나는 장면
+DYNAMITE_FUSE = 0.45       # 떨어진 뒤 터지기까지 (피할 틈)
+DYNAMITE_RADIUS = 110      # 폭발 범위
+DYNAMITE_UI_DAMAGE = 40    # 범위 안 UI 내구도 피해
+DYNAMITE_DAMAGE = 20       # 범위 안 보안관 피해
+
 # 무법자 도둑
 THIEF_STEAL_SPEED = 1.6    # 훔치는 동작 재생 배속 (약 0.6초)
 THIEF_FLEE_MUL = 1.15      # 훔친 뒤 도망갈 때는 더 빠름
