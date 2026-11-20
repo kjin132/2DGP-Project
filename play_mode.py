@@ -14,6 +14,7 @@ from pedestal import UIPedestal
 from hud import HUD
 from grunt import Grunt
 from miner import Miner
+from peddler import Peddler
 from dynamite import Explosion
 from enemy import Enemy
 import pathfind
@@ -93,6 +94,8 @@ def init():
     Bullet.obstacles = pedestals
     enemies = [Grunt(x, y) for x, y in stage.build_grunts()]
     enemies += [Miner(x, y) for x, y in stage.build_miners()]
+    enemies += [Peddler(x, y) for x, y in stage.build_peddlers()]
+    Peddler.on_spray = on_fake_spray
     game_world.add_objects(enemies, 1)
     Enemy.group = enemies
     Bullet.targets = ThrownUI.targets = enemies
@@ -159,6 +162,14 @@ def on_ui_broken(item):
     game_world.add_object(Shards(item.image, x, y, h), 1)
     if not item.is_fake:
         hud.alert(f'{item.name} 파괴!', (255, 110, 90), 2.5)
+
+
+def on_fake_spray(kind, x, y):
+    """약장수가 뿌린 가짜 UI: 겉모습은 진짜와 똑같음 (PRD 2.5)"""
+    item = ITEM_CLASSES[kind](x, y)
+    item.is_fake = True
+    items.append(item)
+    game_world.add_object(item, 1)
 
 
 def on_thrown_shatter(item, x, y):
