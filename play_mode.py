@@ -17,6 +17,7 @@ from enemy import Enemy
 import pathfind
 import random
 from exit_gate import ExitGate
+from effects import Shards
 from score import Score
 from thief import Thief
 from thief_director import ThiefDirector
@@ -75,6 +76,8 @@ def init():
     items = [ITEM_CLASSES[k](x, y) for k, x, y in stage.build_items()]
     game_world.add_objects(items, 1)
     Player.items = UIItem.all = items
+    UIItem.has_durability = stage.ITEM_DURABILITY     # 스테이지 2부터 UI 가 폭발에 닳음 (PRD 2.2.1)
+    UIItem.on_broken = on_ui_broken
     score = Score(items)
     if carry:
         score.load(carry)                 # 점수·처치 수·최대 콤보·되찾은 UI 는 다음 스테이지로 이어짐 (PRD 2.2.2)
@@ -131,6 +134,25 @@ def on_enemy_ui_drop(kind, x, y):
     items.append(item)
     game_world.add_object(item, 1)
     hud.alert(f'{item.name} 떨어짐!', (150, 220, 255), 2.5)
+
+
+def on_ui_broken(item):
+    """내구도가 0 이 된 UI: 누가 들고 있든 떼어 내고 산산조각 (PRD 2.2.1)"""
+    x, y, h = item.x, item.y, 40
+    if item in player.hands:
+        player.hands[player.hands.index(item)] = None
+        x, y, h = player.x, player.y, 70
+    for ped in pedestals:
+        if ped.item is item:
+            ped.item = None
+            h = 60
+    for e in Enemy.group:
+        if e.carried is item:
+            e.carried = None
+            x, y, h = e.x, e.y, 120
+    game_world.add_object(Shards(item.image, x, y, h), 1)
+    if not item.is_fake:
+        hud.alert(f'{item.name} 파괴!', (255, 110, 90), 2.5)
 
 
 def on_receive(item):
