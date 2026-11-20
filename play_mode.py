@@ -13,6 +13,8 @@ from ui_item import ITEM_CLASSES, UIItem
 from pedestal import UIPedestal
 from hud import HUD
 from grunt import Grunt
+from miner import Miner
+from dynamite import Explosion
 from enemy import Enemy
 import pathfind
 import random
@@ -90,12 +92,15 @@ def init():
         pathfind.nav.block_rect(*ped.get_bb())
     Bullet.obstacles = pedestals
     enemies = [Grunt(x, y) for x, y in stage.build_grunts()]
+    enemies += [Miner(x, y) for x, y in stage.build_miners()]
     game_world.add_objects(enemies, 1)
     Enemy.group = enemies
     Bullet.targets = ThrownUI.targets = enemies
     player = Player(*stage.PLAYER_START)
     game_world.add_object(player, 1)
     Enemy.target = player
+    Explosion.targets_player = player
+    Explosion.items = items
     Enemy.drop_pool = [k for k, c in ITEM_CLASSES.items() if c.is_enemy_ui]
     Enemy.on_drop = on_enemy_ui_drop
     Player.on_receive = on_receive
