@@ -24,6 +24,9 @@ class UIItem:
     icon = None            # resources/ui 의 그림 이름 (빛 있는 버전은 _glow)
     is_enemy_ui = False    # 적 UI (적 HP 바, 적 경보등)
     all = []               # 지금 스테이지의 UI 전부 (HUD·보안관·적이 함께 봄), play_mode 가 채워 줌
+    has_durability = False # 이 스테이지에서 내구도가 있는지 (스테이지 2부터, PRD 2.2.1), play_mode 가 채워 줌
+    on_broken = None       # 내구도가 0 이 되어 부서질 때 부를 함수, play_mode 가 채워 줌
+    DAMAGED = 50           # 이 아래면 손상: 정보가 깜빡이거나 부정확해짐 (PRD 2.2)
 
     def __init__(self, x, y):
         self.x, self.y = x, y
@@ -38,6 +41,22 @@ class UIItem:
         self.glow = _image(self.icon + '_glow')
         k = ITEM_WORLD_SIZE / max(self.image.w, self.image.h)
         self.w, self.h = self.image.w * k, self.image.h * k
+
+    @property
+    def damaged(self):
+        return UIItem.has_durability and 0 < self.durability <= UIItem.DAMAGED
+
+    def damage(self, amount):
+        """내구도를 깎음 (다이너마이트 폭발 등). 0 이 되면 부서져 이 스테이지에서 사라짐. 부서졌으면 True"""
+        if not UIItem.has_durability or self.owner == 'gone':
+            return False
+        self.durability = max(0, self.durability - amount)
+        if self.durability > 0:
+            return False
+        if UIItem.on_broken:
+            UIItem.on_broken(self)
+        self.destroy()
+        return True
 
     @property
     def active(self):
@@ -65,6 +84,8 @@ class UIItem:
         cy = sy + h / 2 + (6 + bob) * Z
         if ground:
             shadow.draw(sx, sy, w * (0.75 - bob * 0.02))     # 떠 있을수록 그림자가 작아짐
+        if glow and self.damaged and int(self.t * 9) % 3 == 0:
+            glow = False                                     # 손상된 UI 는 빛이 지직거리며 끊김
         if glow:
             self.glow.opacify(0.55 + 0.45 * math.sin(self.t * 4))
             self.glow.draw(sx, cy, w, h)
