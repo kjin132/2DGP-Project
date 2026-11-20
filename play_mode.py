@@ -121,6 +121,7 @@ def init():
     hud.score = score
     hud.enemies = Enemy.group
     hud.exit_gate = exit_gate
+    hud.fake_exits = [(x, y) for x, y, _ in stage.EXIT_CANDIDATES if (x, y) != (exit_gate.x, exit_gate.y)]
     game_world.add_object(hud, 2)
     hide_cursor()      # 마우스 커서 대신 조준선 UI 가 있어야 조준점이 보임
 
