@@ -1,12 +1,12 @@
-"""적 스프라이트 시트 (무법자 도둑, 갱단원, 다이너마이트 광부, 떠돌이 약장수). 모두 오른쪽을 보는 그림이고 왼쪽은 뒤집어 그림.
+"""적 스프라이트 시트 (무법자 도둑, 갱단원, 다이너마이트 광부, 떠돌이 약장수, 보스). 모두 오른쪽을 보는 그림이고 왼쪽은 뒤집어 그림.
 (파일, 칸 크기, 열 수, 프레임 수, 발 위치, 반복, 배율)  — 배율은 서 있는 키를 보안관(약 256px)에 맞춘 값"""
 from sprite import SpriteSheet
 
 _SPECS = {
     'thief': {
-        'walk_front': ('walk_front.png', 170, 266, 8, 29, (65, 257), True, 1.016),
-        'walk_side': ('walk_side.png', 172, 260, 8, 32, (108, 257), True, 1.016),
-        'walk_back': ('walk_back.png', 164, 266, 8, 34, (94, 258), True, 1.032),
+        'walk_front': ('walk_front.png', 218, 270, 8, 33, (99, 261), True, 1.024),
+        'walk_side': ('walk_side.png', 216, 264, 8, 34, (100, 262), True, 1.0),
+        'walk_back': ('walk_back.png', 217, 266, 8, 30, (104, 261), True, 1.02),
         'steal': ('steal.png', 218, 262, 8, 24, (109, 260), False, 1.004),
         'death': ('death.png', 344, 280, 8, 39, (139, 263), False, 1.004),
     },
@@ -33,13 +33,27 @@ _SPECS = {
         'spray': ('spray.png', 288, 288, 8, 91, (97, 267), False, 1.0),
         'death': ('death.png', 272, 264, 8, 48, (110, 257), False, 1.0),
     },
+    # 갱단 두목 "UI 수집가": 같은 캐릭터 동작끼리 키(모자 꼭대기)를 옆 걷기에 맞춘 배율, 발 위치 x 는 모자 가운데
+    # (사격·끌어당기기 그림은 15% 작게, 기 모으기 그림은 홀쭉하게 그려져 있어 배율·가로 늘림으로 맞춤)
+    'boss': {
+        'walk_side': ('walk_side.png', 216, 264, 8, 34, (100, 262), True, 1.0),
+        'walk_front': ('walk_front.png', 218, 270, 8, 33, (99, 261), True, 1.024),
+        'walk_back': ('walk_back.png', 217, 266, 8, 30, (104, 261), True, 1.02),  # 몸이 홀쭉하게 그려져 가로 1.22배로 늘려 저장
+        'shoot': ('shoot.png', 384, 224, 8, 61, (95, 221), False, 1.19),  # 기본 공격: 쌍권총 3발 (원본 7초 → 2.5초, 그려진 총알 제거)
+        'magic': ('magic.png', 384, 278, 8, 51, (168, 250), False, 1.184),  # 페이즈 1: UI 끌어당기기 (6.7초 → 2.1초)
+        'whistle': ('whistle.png', 300, 274, 8, 44, (154, 266), False, 1.02),  # 페이즈 2: 휘파람으로 부하 소환 (7.1초 → 1.8초)
+        'charge_start': ('charge_start.png', 385, 312, 8, 26, (123, 280), False, 1.036),  # 페이즈 3: 웅크리며 기 모으기 시작
+        'charge': ('charge.png', 385, 312, 8, 79, (123, 280), True, 1.036),  # 페이즈 3: 기 모으기 반복 (끝과 처음이 이어짐)
+        'charge_end': ('charge_end.png', 385, 312, 8, 20, (123, 280), False, 1.036),  # 페이즈 3: 기를 거두고 일어섬
+        'death': ('death.png', 270, 288, 8, 49, (120, 257), False, 1.034),  # 쓰러짐 (4초 → 2초)
+    },
 }
 
 _cache = {}
 
 
 def load(who):
-    """who: 'thief', 'grunt', 'miner', 'peddler'. 같은 시트는 한 번만 불러와 모든 적이 함께 씀"""
+    """who: 'thief', 'grunt', 'miner', 'peddler', 'boss'. 같은 시트는 한 번만 불러와 모든 적이 함께 씀"""
     if who not in _cache:
         _cache[who] = {name: SpriteSheet(f'resources/{who}/{f}', w, h, cols, n, anchor, loop=loop, size=size)
                        for name, (f, w, h, cols, n, anchor, loop, size) in _SPECS[who].items()}
