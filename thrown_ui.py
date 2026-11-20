@@ -10,6 +10,7 @@ from config import THROW_SPEED, THROW_RANGE, THROW_DAMAGE
 class ThrownUI:
     collision = None    # 맵 충돌 격자
     targets = []        # 맞을 수 있는 적 목록
+    on_shatter = None   # 부서질 때 부를 함수 (UI, x, y), play_mode 가 채워 줌
 
     def __init__(self, item, x, y, tx, ty):
         self.item = item
@@ -44,6 +45,8 @@ class ThrownUI:
     def shatter(self):
         game_world.remove_object(self)
         game_world.add_object(Shards(self.item.image, self.x, self.y, self.height), 1)
+        if ThrownUI.on_shatter:
+            ThrownUI.on_shatter(self.item, self.x, self.y)
 
     def draw(self):
         sx, sy = camera.to_screen(self.x, self.y + self.height)

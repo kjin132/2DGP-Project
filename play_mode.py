@@ -96,6 +96,7 @@ def init():
     game_world.add_objects(enemies, 1)
     Enemy.group = enemies
     Bullet.targets = ThrownUI.targets = enemies
+    ThrownUI.on_shatter = on_thrown_shatter
     player = Player(*stage.PLAYER_START)
     game_world.add_object(player, 1)
     Enemy.target = player
@@ -158,6 +159,14 @@ def on_ui_broken(item):
     game_world.add_object(Shards(item.image, x, y, h), 1)
     if not item.is_fake:
         hud.alert(f'{item.name} 파괴!', (255, 110, 90), 2.5)
+
+
+def on_thrown_shatter(item, x, y):
+    """던진 UI 가 부서짐: 가짜였으면 +200 (PRD 2.5 가짜 UI 파괴)"""
+    if item.is_fake:
+        gained = score.add(200)
+        score.popup(x, y, f'가짜 +{gained}' if gained else '가짜!', (200, 140, 255))
+        hud.alert('가짜 UI 를 부쉈다!', (200, 140, 255), 2.0)
 
 
 def on_receive(item):
@@ -253,7 +262,7 @@ def draw():
 
 def kept_items():
     """끝까지 지킨 내 UI: 손에 들었거나 거치대에 올려 둔 것 (적 UI 는 빼고)"""
-    return [i for i in items if i.owner in ('player', 'pedestal') and not i.is_enemy_ui]
+    return [i for i in items if i.owner in ('player', 'pedestal') and not i.is_enemy_ui and not i.is_fake]
 
 
 def clear_bonus():
