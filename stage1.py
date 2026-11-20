@@ -3,7 +3,9 @@
 좌표는 맵 그림 픽셀과 같고 아래가 0.
   가운데 큰길: 가로 y 약 1480, 세로 x 약 2560"""
 
+NAME = '스테이지 1  더스트 크릭 마을'
 FOLDER = 'resources/map/stage1'
+ITEM_DURABILITY = False   # UI 내구도는 스테이지 2부터 (PRD 2.2.1)
 PLAYER_START = (2560, 1470)
 
 

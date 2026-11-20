@@ -1,4 +1,5 @@
 from pico2d import *
+import sys
 import game_framework
 import game_world
 from player import Player
@@ -33,6 +34,7 @@ exit_gate = None
 score = None
 thieves = None
 mouse_screen = (0, 0)     # 마우스 화면 좌표 (pico2d 기준, 아래가 0)
+STAGE_KEYS = {SDLK_F1: 0, SDLK_F2: 1, SDLK_F3: 2}
 stage_no = 0              # 지금 스테이지 (stages.STAGES 의 번호)
 carry = None              # 앞 스테이지에서 이어받는 점수 기록 (새 게임이면 None)
 stage = None
@@ -45,6 +47,8 @@ def handle_events():
             game_framework.quit()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE:
             game_framework.quit()
+        elif event.type == SDL_KEYDOWN and event.key in STAGE_KEYS and STAGE_KEYS[event.key] < len(stages.STAGES):
+            go_stage(STAGE_KEYS[event.key])                     # 테스트용: F1·F2·F3 으로 그 스테이지를 바로 시작
         elif event.type == SDL_MOUSEMOTION:
             mouse_screen = (event.x, SCREEN_H - 1 - event.y)
             player.set_aim(*camera.to_world(*mouse_screen))    # 같은 프레임에 누른 Q·클릭도 새 위치로
@@ -232,12 +236,33 @@ def clear_bonus():
     return score.add(base)
 
 
+def go_stage(no, keep=None):
+    """no 번째 스테이지를 새로 시작. keep 은 이어받을 점수 기록 (None 이면 0점부터)"""
+    global stage_no, carry
+    stage_no, carry = no, keep
+    game_framework.change_mode(sys.modules[__name__])
+
+
+def next_stage():
+    """클리어 뒤 다음 스테이지로: 체력·UI 는 새로, 점수는 이어서 (PRD 2.2.2, 2.2.4)"""
+    go_stage(stage_no + 1, score.save())
+
+
+def new_game():
+    """게임 오버나 마지막 스테이지 클리어 뒤: 스테이지 1 부터 0점으로"""
+    go_stage(0)
+
+
 def end_stage(kind, lines):
     """클리어·게임 오버: 결과 화면을 위에 띄움 (점수·처치·최대 콤보·되찾은 UI)"""
     import result_mode
     lines = lines + [f'처치 {score.kills}   최대 콤보 {score.max_combo}   되찾은 UI {score.recovered}',
                      f'최종 점수 {score.value:,}']
-    result_mode.info = {'kind': kind, 'lines': lines}
+    last = stage_no + 1 >= len(stages.STAGES)
+    if kind == 'clear' and last:
+        lines.insert(0, '모든 스테이지를 지나 왔다!')
+    result_mode.info = {'kind': kind, 'lines': lines, 'next': kind == 'clear' and not last,
+                        'stage': stage.NAME}
     game_framework.push_mode(result_mode)
 
 

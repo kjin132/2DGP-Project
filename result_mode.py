@@ -34,7 +34,10 @@ def handle_events():
             game_framework.quit()
         elif e.type == SDL_KEYDOWN and e.key in (SDLK_RETURN, SDLK_r) and shown() >= 1:
             game_framework.pop_mode()                 # 결과 화면 닫고
-            game_framework.change_mode(play_mode)     # 스테이지 처음부터
+            if info.get('next'):
+                play_mode.next_stage()                # 클리어: 다음 스테이지 (점수는 이어서)
+            else:
+                play_mode.new_game()                  # 게임 오버·마지막 클리어: 처음부터
 
 
 def shown():
@@ -74,6 +77,7 @@ def draw():
         return
     if info.get('kind') == 'clear':
         center_text(big, SCREEN_H / 2 + 120, 'STAGE CLEAR', (255, 220, 120), 64)
+        center_text(font, SCREEN_H / 2 + 75, info.get('stage', ''), (230, 210, 170), 26)
         y = SCREEN_H / 2 + 30
     else:                                   # 화면 가운데 쓰러진 보안관을 가리지 않게 위쪽에
         center_text(big, SCREEN_H / 2 + 215, 'GAME OVER', (230, 70, 60), 64)
@@ -82,7 +86,8 @@ def draw():
         color = (255, 215, 100) if line.startswith('최종 점수') else (255, 240, 210)   # 최종 점수는 금색
         center_text(font, y, line, color, 26)
         y -= 40
-    center_text(font, 80, 'Enter: 다시 하기   ESC: 끝내기', (200, 190, 170), 26)
+    guide = 'Enter: 다음 스테이지' if info.get('next') else 'Enter: 처음부터'
+    center_text(font, 80, guide + '   ESC: 끝내기', (200, 190, 170), 26)
     update_canvas()
 
 
