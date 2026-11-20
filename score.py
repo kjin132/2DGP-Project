@@ -1,5 +1,6 @@
 """점수 (PRD 2.9): 점수판 UI 가 켜져 있을 때만 쌓이고,
 최종 점수 = 기본 점수 × 콤보 배율 × 블라인드 배율. 도둑을 놓친 감점은 점수판이 없어도 깎임."""
+import random
 import game_framework
 import game_world
 from effects import FloatText
@@ -16,6 +17,7 @@ class Score:
         self.items = items          # 지금 스테이지의 UI 전부
         self.value = 0
         self.fake_value = 0         # 가짜 점수판에만 보이는 점수 (쌓이는 척만 함)
+        self.fake_tick = 0.0
         self.combo = 0
         self.combo_t = 0.0
         self.max_combo = 0
@@ -57,8 +59,8 @@ class Score:
     def add(self, base):
         """배율을 곱해 더함. 점수판이 꺼져 있으면 0. 실제로 더한 점수를 돌려줌"""
         if not self.board_active():
-            if any(i.kind == 'score' and i.active and i.is_fake for i in self.items):
-                self.fake_value += int(round(base * self.combo_mult() * self.blind_mult()))
+            if self.fake_board_active():          # 가짜 점수판: 실제보다 부풀려 오르는 척만 함
+                self.fake_value = max(self.fake_value, self.value) + int(round(base * 1.5 * self.combo_mult()))
             return 0
         gained = int(round(base * self.combo_mult() * self.blind_mult()))
         self.value += gained
@@ -79,8 +81,17 @@ class Score:
         """점수판과 관계없이 깎임"""
         self.value = max(0, self.value - amount)
 
+    def fake_board_active(self):
+        return any(i.kind == 'score' and i.active and i.is_fake for i in self.items)
+
     def update(self):
         self.clock += game_framework.frame_time
+        if self.fake_board_active():               # 가만히 있어도 조금씩 오름 (PRD 2.5 가짜 점수판)
+            self.fake_value = max(self.fake_value, self.value)
+            self.fake_tick += game_framework.frame_time
+            if self.fake_tick >= 1.0:
+                self.fake_tick = 0.0
+                self.fake_value += 10 * random.randint(1, 5)
         if self.combo_t > 0:
             self.combo_t -= game_framework.frame_time
             if self.combo_t <= 0:
