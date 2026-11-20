@@ -1,9 +1,11 @@
 """켜져 있는(손에 들었거나 거치대에 올린) UI 만 화면에 그리는 HUD"""
 from pico2d import load_image, load_font
 import math
+import random
 import game_framework
 import camera
 from config import SCREEN_W, SCREEN_H, MAX_HP, DANGER_HP
+from ui_item import UIItem
 
 
 def _img(name):
@@ -31,13 +33,46 @@ class HUD:
         self.dots = {k: _img('mm_' + k) for k in ('player', 'item', 'pedestal', 'enemy', 'thief', 'exit')}
         self.enemies = []            # 살아 있는 적 (play_mode 가 채워 줌)
         self.exit_gate = None        # 이번 판의 출구 (play_mode 가 채워 줌)
+        self.fake_exits = []         # 열리지 않은 출구 후보 (가짜 미니맵이 출구로 보여 줌)
         self.score = None            # 점수 (play_mode 가 채워 줌)
         self.slot = _img('slot')
         self.alerts = []                    # 화면 가운데 위에 잠깐 뜨는 알림 [글자, 색, 남은 시간]
         self.arrow = _img('arrow')
         self.danger = _img('danger_edge')
+        self.bars = {k: _img('bar_' + k) for k in ('bg', 'ok', 'mid', 'low')}
         self.revive = {}                    # 되찾아서 다시 켜지는 UI: 종류 → 남은 깜빡임 시간
         self.pointers = []                  # 화면 밖 대상을 가리키는 화살표 [대상, 남은 시간]
+
+    # ---------- 어떤 UI 를 보여 줄지 ----------
+    def shown_item(self, kind):
+        """켜져 있는 그 종류의 UI 하나 (진짜를 먼저, 없으면 가짜). 가짜도 화면에는 똑같이 나옴 (PRD 2.5)"""
+        best = None
+        for i in self.items:
+            if i.kind == kind and i.active:
+                if best is None or (best.is_fake and not i.is_fake) or \
+                        (best.is_fake == i.is_fake and i.durability > best.durability):
+                    best = i
+        return best
+
+    def noise(self, item, key, amp, period=0.4):
+        """손상된 UI 의 흔들리는 값: period 초마다 -amp ~ amp 사이에서 바뀜"""
+        r = random.Random(hash((id(item), key, int(self.t / period))))
+        return r.uniform(-amp, amp)
+
+    @staticmethod
+    def bias(item, key, lo, hi):
+        """가짜 UI 가 늘 틀리게 보여 주는 값: 아이템마다 정해진 lo~hi 크기의 어긋남 (부호는 무작위)"""
+        r = random.Random(hash((id(item), key)))
+        return r.uniform(lo, hi) * r.choice((-1, 1))
+
+    def distort(self, item, key, amp_fake, amp_damaged):
+        """가짜면 늘 같은 만큼, 손상됐으면 흔들리며 어긋남"""
+        d = 0.0
+        if item.is_fake:
+            d += self.bias(item, key, amp_fake * 0.5, amp_fake)
+        if item.damaged:
+            d += self.noise(item, key, amp_damaged)
+        return d
 
     def active_kinds(self):
         return {i.kind for i in self.items if i.active and not i.is_fake}
@@ -91,7 +126,7 @@ class HUD:
             y -= 40
 
     # ---------- 각 UI ----------
-    def draw_hp(self):
+    def draw_hp(self, item):
         W = 320                                   # 화면에 그릴 틀 가로 길이
         s = W / self.hp_frame.w
         h = self.hp_frame.h * s
@@ -101,14 +136,15 @@ class HUD:
         bottom = cy + h / 2 - 111 * s
         slot_w, slot_h = (578 - 234) * s, (111 - 70) * s
         self.hp_frame.draw(cx, cy, W, h)          # 틀 먼저, 게이지는 빈 칸 위에
-        ratio = max(0.0, self.player.hp / MAX_HP)
+        hp = self.player.hp + self.distort(item, 'hp', 40, 25)        # 가짜·손상된 HP 바는 틀린 수치
+        ratio = min(1.0, max(0.0, hp / MAX_HP))
         if ratio > 0:
             # 게이지 그림의 막대 부분: 왼쪽 위 기준 x 19~288, y 22~70
             src_w = int(269 * ratio)
             self.hp_fill.clip_draw_to_origin(19, self.hp_fill.h - 70, src_w, 48,
                                              left, bottom, slot_w * ratio, slot_h)
 
-    def draw_minimap(self):
+    def draw_minimap(self, item):
         S = 220
         cx, cy = SCREEN_W - 16 - S / 2, SCREEN_H - 16 - S / 2
         k = S / self.minimap.w
@@ -130,40 +166,49 @@ class HUD:
         for i in self.items:
             if i.owner == 'floor':
                 self.dots['item'].draw(mx(i.x), my(i.y), 8, 8)
+        def off(o, key):          # 가짜는 적 위치가 어긋나고, 손상되면 흔들림 (PRD 2.5 가짜 미니맵)
+            return (self.distort(item, (key, id(o), 'x'), 260, 140), self.distort(item, (key, id(o), 'y'), 200, 110))
         for e in self.enemies:                  # 적 위치 (PRD 2.3 미니맵: 적 위치)
             if e.who != 'thief':
-                self.dots['enemy'].draw(mx(e.x), my(e.y), 7, 7)
+                ox, oy = off(e, 'e')
+                self.dots['enemy'].draw(mx(e.x + ox), my(e.y + oy), 7, 7)
         for e in self.enemies:                  # 도둑은 크게 깜빡이며 (미니맵이 있으면 추적 가능, PRD 2.10)
             if e.who == 'thief':
                 s = 12 if int(self.t * 5) % 2 else 9
-                self.dots['thief'].draw(mx(e.x), my(e.y), s, s)
+                ox, oy = off(e, 't')
+                self.dots['thief'].draw(mx(e.x + ox), my(e.y + oy), s, s)
         if self.exit_gate is not None:          # 출구 (화면 밖의 출구는 미니맵에만 보임, PRD 2.8.1)
             g = self.exit_gate
             s = 13 + 2 * math.sin(self.t * 4)
-            self.dots['exit'].draw(mx(g.x), my(g.y), s, s)
+            gx, gy = g.x, g.y
+            if item.is_fake and self.fake_exits:             # 가짜 미니맵은 출구가 아닌 곳을 출구로 보여 줌
+                gx, gy = self.fake_exits[int(abs(self.bias(item, 'exit', 1, 99))) % len(self.fake_exits)]
+            self.dots['exit'].draw(mx(gx), my(gy), s, s)
         self.dots['player'].draw(mx(self.player.x), my(self.player.y), 10, 10)
 
-    def draw_ammo(self):
+    def draw_ammo(self, item):
         W = 280
         s = W / self.ammo_frame.w
         h = self.ammo_frame.h * s
         cx, cy = 16 + W / 2, 16 + h / 2
         self.ammo_frame.draw(cx, cy, W, h)
         # 탄 칸 9개: 왼쪽 위 기준 x 88 + 72*i (너비 64), y 100~211
-        for i in range(self.player.ammo):
+        shown = int(round(self.player.ammo + self.distort(item, 'ammo', 4, 2.5)))   # 가짜·손상은 틀린 탄 수
+        for i in range(min(9, max(0, shown))):
             x = cx - W / 2 + (88 + 72 * i + 32) * s
             y = cy + h / 2 - 155.5 * s
             self.bullet.draw(x, y, 64 * s * 0.75, 111 * s * 0.9)
         if self.player.reload_t > 0:
             self.font.draw(cx - W / 2, cy + h / 2 + 14, '재장전...', (255, 230, 170))
 
-    def draw_score(self):
+    def draw_score(self, item):
         W = 150
         s = W / self.score_frame.w
         h = self.score_frame.h * s
         cx, cy = SCREEN_W / 2, SCREEN_H - 12 - h / 2
         self.score_frame.draw(cx, cy, W, h)
-        text = f'{self.score.value:,}'
+        value = self.score.fake_value if item.is_fake else self.score.value   # 가짜 점수판은 오르는 척만 함
+        text = f'{value:,}'
         # 숫자는 SCORE 글자 아래 (그림 위쪽 기준 y 약 640)
         self.big_font.draw(cx - len(text) * 9.3, cy + h / 2 - 640 * s, text, (60, 30, 20))
         sc = self.score
@@ -172,8 +217,15 @@ class HUD:
             info = f'{sc.combo} 콤보 x{sc.combo_mult():.1f}   ' + info
         self.font.draw(cx - len(info) * 6.5, cy - h / 2 - 14, info, (255, 230, 160))
 
-    def draw_crosshair(self):
-        self.crosshair.draw(*self.mouse, 48, 48)
+    def draw_crosshair(self, item):
+        """가짜 조준선은 실제 탄이 나가는 방향과 조금 어긋나고, 손상되면 흔들림 (PRD 2.5)"""
+        mx, my = self.mouse
+        if item.is_fake or item.damaged:
+            px, py = camera.to_screen(self.player.x, self.player.y + 56)
+            a = math.radians(self.distort(item, 'aim', 9, 5))
+            dx, dy = mx - px, my - py
+            mx, my = px + dx * math.cos(a) - dy * math.sin(a), py + dx * math.sin(a) + dy * math.cos(a)
+        self.crosshair.draw(mx, my, 48, 48)
 
     def draw_aim_dot(self):
         """조준선 UI 가 없을 때는 마우스 위치에 작은 점만 (방향만 알 수 있게)"""
@@ -193,10 +245,17 @@ class HUD:
             if item:
                 k = (size - 14) / max(item.image.w, item.image.h)
                 item.image.draw(cx, y, item.image.w * k, item.image.h * k)
+                if UIItem.has_durability and item.durability < 100:      # 내구도 막대 (칸 아래)
+                    self.draw_bar(cx, y - size / 2 - 6, size - 8, item.durability / 100)
             self.font.draw(cx - size / 2 + 4, y + size / 2 - 10, str(i + 1), (255, 235, 180) if sel else (170, 160, 140))
         self.slot.opacify(1.0)
         if self.player.hands[self.player.selected]:      # 고른 칸에 UI 가 있으면 쓸 수 있는 키 안내
             self.font.draw(x0 + 2 * size + gap + 12, y, 'F 먹기  Q 던지기', (255, 235, 180))
+
+    def draw_bar(self, cx, cy, w, ratio):
+        self.bars['bg'].draw(cx, cy, w + 4, 8)
+        bar = self.bars['ok' if ratio > 0.5 else 'mid' if ratio > 0.25 else 'low']
+        bar.draw_to_origin(cx - w / 2, cy - 2, w * ratio, 4)
 
     def draw_prompt(self):
         """E 키 안내: 가까운 대상 위에 "E: 줍기" 같은 문구"""
@@ -222,22 +281,22 @@ class HUD:
         self.danger.opacify(1.0)
 
     def draw(self):
-        if 'hp' not in self.active_kinds():
+        if self.shown_item('hp') is None:          # HP 바가 하나도 없을 때만 (가짜 HP 바가 켜져 있어도 안 붉어짐)
             self.draw_danger()
         self.draw_pointers()
         self.draw_alerts()
         self.draw_slots()
         self.draw_prompt()
-        kinds = {k for k in self.active_kinds() if not (k in self.revive and int(self.revive[k] * 8) % 2)}
-        if 'hp' in kinds:
-            self.draw_hp()
-        if 'minimap' in kinds:
-            self.draw_minimap()
-        if 'ammo' in kinds:
-            self.draw_ammo()
-        if 'score' in kinds:
-            self.draw_score()
-        if 'crosshair' in kinds:
-            self.draw_crosshair()
-        else:
+        aimed = False
+        for kind, fn in (('hp', self.draw_hp), ('minimap', self.draw_minimap), ('ammo', self.draw_ammo),
+                         ('score', self.draw_score), ('crosshair', self.draw_crosshair)):
+            item = self.shown_item(kind)
+            if item is None or (kind in self.revive and int(self.revive[kind] * 8) % 2):
+                continue
+            if kind == 'crosshair':
+                aimed = True
+            if item.damaged and int(self.noise(item, 'blink', 1, 0.12) * 10) % 4 == 0:
+                continue                                   # 손상된 UI 는 가끔 꺼졌다 켜짐 (깜빡임)
+            fn(item)
+        if not aimed:
             self.draw_aim_dot()

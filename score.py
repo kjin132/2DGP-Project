@@ -15,6 +15,7 @@ class Score:
     def __init__(self, items):
         self.items = items          # 지금 스테이지의 UI 전부
         self.value = 0
+        self.fake_value = 0         # 가짜 점수판에만 보이는 점수 (쌓이는 척만 함)
         self.combo = 0
         self.combo_t = 0.0
         self.max_combo = 0
@@ -56,6 +57,8 @@ class Score:
     def add(self, base):
         """배율을 곱해 더함. 점수판이 꺼져 있으면 0. 실제로 더한 점수를 돌려줌"""
         if not self.board_active():
+            if any(i.kind == 'score' and i.active and i.is_fake for i in self.items):
+                self.fake_value += int(round(base * self.combo_mult() * self.blind_mult()))
             return 0
         gained = int(round(base * self.combo_mult() * self.blind_mult()))
         self.value += gained
