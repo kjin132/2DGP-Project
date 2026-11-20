@@ -6,6 +6,7 @@ import game_framework
 import camera
 from config import SCREEN_W, SCREEN_H, MAX_HP, DANGER_HP
 from ui_item import UIItem
+from score import BLIND_MULT, BLIND_KINDS
 
 
 def _img(name):
@@ -212,7 +213,10 @@ class HUD:
         # 숫자는 SCORE 글자 아래 (그림 위쪽 기준 y 약 640)
         self.big_font.draw(cx - len(text) * 9.3, cy + h / 2 - 640 * s, text, (60, 30, 20))
         sc = self.score
-        info = f'블라인드 x{sc.blind_mult():.1f}'
+        blind = sc.blind_mult()
+        if item.is_fake:          # 가짜 점수판은 켜 둔 UI 를 다 세어 그럴듯한 배율을 보여 줌
+            blind = BLIND_MULT[len({i.kind for i in self.items if i.active and i.kind in BLIND_KINDS})]
+        info = f'블라인드 x{blind:.1f}'
         if sc.combo >= 2:
             info = f'{sc.combo} 콤보 x{sc.combo_mult():.1f}   ' + info
         self.font.draw(cx - len(info) * 6.5, cy - h / 2 - 14, info, (255, 230, 160))
