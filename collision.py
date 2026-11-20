@@ -1,8 +1,10 @@
-"""맵 충돌 (resources/map/stage1/collision.png 를 읽어 4px 칸 격자로 만듦)
+"""맵 충돌 (resources/map/스테이지/collision.png 를 읽어 4px 칸 격자로 만듦)
 
 collision.png 는 맵 그림과 같은 크기(5120 x 2860)의 그림이고, 색으로 충돌을 정한다.
   빨강 (투명하지 않고 빨강이 파랑보다 진함) : 막힘 — 사람·총알 모두 막힘 (집, 울타리, 큰 바위, 절벽)
   파랑 (투명하지 않고 파랑이 빨강보다 진함) : 물 — 사람만 막힘, 총알은 지나감
+  초록 (초록이 빨강·파랑보다 진함)          : 걸을 수 있고, 맵 그림의 이 부분을 캐릭터 위에 다시 그림
+                                            (지붕·탑처럼 뒤로 지나가면 캐릭터를 가리는 곳, overlay.py)
   투명                                     : 걸을 수 있음
 그림 편집 프로그램에서 맵 그림을 아래 레이어로 깔고 칠하면 된다.
 4px 칸마다 가운데 픽셀 하나로 판정하므로 4px 보다 가는 선은 무시될 수 있다.
@@ -43,10 +45,11 @@ class CollisionMap:
             off = (c // 2) * 4                   # 칸 가운데 픽셀
             step = c * 4
             r = row[off::step][:self.gw]
+            g = row[off + 1::step][:self.gw]
             b = row[off + 2::step][:self.gw]
             a = row[off + 3::step][:self.gw]
-            rows.append(bytes(WALK if aa < 128 else (WATER if bb > rr else SOLID)
-                              for rr, bb, aa in zip(r, b, a)))
+            rows.append(bytes(WALK if aa < 128 or (gg > rr and gg > bb) else (WATER if bb > rr else SOLID)
+                              for rr, gg, bb, aa in zip(r, g, b, a)))
         self.data = b''.join(rows)
 
     def at(self, x, y):
