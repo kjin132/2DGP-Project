@@ -25,6 +25,7 @@ class NavGrid:
         hw = BODY_HALF_W // c + 1
         hh = BODY_BOX_H // c + 1
         self.ok = bytearray(self.w * self.h)
+        self.fields = {}             # 미리 깔아 둔 길: 목표 칸 → {칸: 다음 칸}
         for ny in range(self.h):
             cy = (ny * N + N // 2) // c
             for nx in range(self.w):
@@ -63,12 +64,52 @@ class NavGrid:
                         return nx + dy, ny + dx
         return None
 
+    def prepare(self, x, y):
+        """자주 가는 먼 목표(출구)까지의 길을 맵 전체에 미리 깔아 둠 (거꾸로 퍼지는 다익스트라).
+        이 목표로 가는 길은 어디서든 바로 나옴 (맵 끝에서 끝까지 A* 로 찾으면 너무 오래 걸림)"""
+        g = self.nearest_open(*self.to_cell(x, y))
+        if g is None:
+            return
+        W = self.w
+        nxt = {g: None}
+        dist = {g: 0.0}
+        heap = [(0.0, g)]
+        while heap:
+            d, cur = heapq.heappop(heap)
+            if d > dist[cur]:
+                continue
+            cx, cy = cur
+            for dx, dy, cost in ((1, 0, 1), (-1, 0, 1), (0, 1, 1), (0, -1, 1),
+                                 (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)):
+                nx, ny = cx + dx, cy + dy
+                if not (0 <= nx < W and 0 <= ny < self.h and self.ok[ny * W + nx]):
+                    continue
+                if dx and dy and not (self.ok[cy * W + nx] and self.ok[ny * W + cx]):
+                    continue
+                nd = d + cost
+                if nd < dist.get((nx, ny), 1e18):
+                    dist[(nx, ny)] = nd
+                    nxt[(nx, ny)] = cur
+                    heapq.heappush(heap, (nd, (nx, ny)))
+        self.fields[g] = nxt
+
     def find(self, x0, y0, x1, y1, limit=20000):
         """월드 좌표 길(점 목록)을 돌려줌. 못 찾으면 None"""
         s = self.nearest_open(*self.to_cell(x0, y0))
         g = self.nearest_open(*self.to_cell(x1, y1))
         if s is None or g is None:
             return None
+        if g in self.fields:                        # 미리 깔아 둔 길
+            nxt = self.fields[g]
+            if s not in nxt:
+                return None
+            pts, cur = [], nxt[s]
+            while cur is not None:
+                pts.append((cur[0] * N + N / 2, cur[1] * N + N / 2))
+                cur = nxt[cur]
+            if pts and self.walkable(*self.to_cell(x1, y1)):
+                pts[-1] = (x1, y1)
+            return pts or [(x1, y1)]
         W = self.w
         dist = {s: 0.0}
         came = {}

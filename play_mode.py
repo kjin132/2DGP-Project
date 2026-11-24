@@ -97,6 +97,7 @@ def init():
     Body.pedestals = pedestals
     for ped in pedestals:
         pathfind.nav.block_rect(*ped.get_bb())
+    pathfind.nav.prepare(exit_gate.x, exit_gate.y)     # 도둑이 맵 어디서든 출구로 달아날 길을 미리 깔아 둠
     Bullet.obstacles = pedestals
     enemies = [Grunt(x, y) for x, y in stage.build_grunts()]
     enemies += [Miner(x, y) for x, y in stage.build_miners()]
