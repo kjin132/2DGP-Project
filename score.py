@@ -24,15 +24,18 @@ class Score:
         self.clock = 0.0            # 스테이지 시작부터 흐른 시간
         self.kills = 0              # 쓰러뜨린 적 수 (결과 화면용)
         self.recovered = 0          # 도둑에게서 되찾은 UI 수 (결과 화면용)
+        self.blind_time = 0.0       # 블라인드 플레이 시간: 켜진 UI 가 4개보다 적었던 시간 (결과 화면용)
         self.chasing = lambda: False   # 도둑이 UI 를 들고 달아나는 중인지, play_mode 가 채워 줌
 
     def save(self):
         """다음 스테이지로 넘길 기록"""
-        return dict(value=self.value, kills=self.kills, max_combo=self.max_combo, recovered=self.recovered)
+        return dict(value=self.value, kills=self.kills, max_combo=self.max_combo, recovered=self.recovered,
+                    blind_time=self.blind_time)
 
     def load(self, d):
         self.value, self.kills = d['value'], d['kills']
         self.max_combo, self.recovered = d['max_combo'], d['recovered']
+        self.blind_time = d.get('blind_time', 0.0)
 
     # ---------- 켜진 UI ----------
     def board_active(self):
@@ -86,6 +89,8 @@ class Score:
 
     def update(self):
         self.clock += game_framework.frame_time
+        if self.blind_mult() > 1.0:                # 블라인드 배율이 붙는 동안 (PRD 2.9 결과 화면)
+            self.blind_time += game_framework.frame_time
         if self.fake_board_active():               # 가만히 있어도 조금씩 오름 (PRD 2.5 가짜 점수판)
             self.fake_value = max(self.fake_value, self.value)
             self.fake_tick += game_framework.frame_time
