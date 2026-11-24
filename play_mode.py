@@ -16,6 +16,8 @@ from grunt import Grunt
 from miner import Miner
 from peddler import Peddler
 from dynamite import Explosion
+from boss import Boss
+from boss_attacks import BossBullet, EnergyBall, BlastExplosion
 from enemy import Enemy
 import pathfind
 import random
@@ -38,10 +40,12 @@ exit_gate = None
 score = None
 thieves = None
 mouse_screen = (0, 0)     # 마우스 화면 좌표 (pico2d 기준, 아래가 0)
-STAGE_KEYS = {SDLK_F1: 0, SDLK_F2: 1, SDLK_F3: 2}
+STAGE_KEYS = {SDLK_F1: 0, SDLK_F2: 1, SDLK_F3: 2, SDLK_F4: 3}
 stage_no = 0              # 지금 스테이지 (stages.STAGES 의 번호)
 carry = None              # 앞 스테이지에서 이어받는 점수 기록 (새 게임이면 None)
 stage = None
+boss = None               # 보스 스테이지의 두목 (다른 스테이지는 None)
+boss_down_t = 0.0         # 두목이 쓰러진 뒤 흐른 시간
 
 
 def handle_events():
@@ -52,7 +56,7 @@ def handle_events():
         elif event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE:
             game_framework.quit()
         elif event.type == SDL_KEYDOWN and event.key in STAGE_KEYS and STAGE_KEYS[event.key] < len(stages.STAGES):
-            go_stage(STAGE_KEYS[event.key])                     # 테스트용: F1·F2·F3 으로 그 스테이지를 바로 시작
+            go_stage(STAGE_KEYS[event.key])                     # 테스트용: F1~F4 로 그 스테이지를 바로 시작 (F4 보스)
         elif event.type == SDL_MOUSEMOTION:
             mouse_screen = (event.x, SCREEN_H - 1 - event.y)
             player.set_aim(*camera.to_world(*mouse_screen))    # 같은 프레임에 누른 Q·클릭도 새 위치로
@@ -64,7 +68,7 @@ def handle_events():
 
 
 def init():
-    global player, background, items, pedestals, hud, enemies, exit_gate, score, thieves, stage
+    global player, background, items, pedestals, hud, enemies, exit_gate, score, thieves, stage, boss, boss_down_t
     stage = stages.STAGES[stage_no]
     background = Background(stage.FOLDER)
     game_world.add_object(background, 0)
@@ -74,8 +78,10 @@ def init():
     game_world.extra_sources.append(overlays.visible)    # 건물 윗부분이 캐릭터를 가리게
     Body.collision = Bullet.collision = ThrownUI.collision = collision
     pathfind.build(collision)          # 적 길찾기 격자 (맵마다 한 번)
+    is_boss = getattr(stage, 'IS_BOSS', False)
     exit_gate = ExitGate(*random.choice(stage.EXIT_CANDIDATES))
-    game_world.add_object(exit_gate, 1)
+    if not is_boss:                    # 보스 스테이지는 출구가 없음 (소환된 도둑만 협곡 입구로 달아남)
+        game_world.add_object(exit_gate, 1)
     items = [ITEM_CLASSES[k](x, y) for k, x, y in stage.build_items()]
     game_world.add_objects(items, 1)
     Player.items = UIItem.all = items
@@ -96,6 +102,15 @@ def init():
     enemies += [Miner(x, y) for x, y in stage.build_miners()]
     enemies += [Peddler(x, y) for x, y in stage.build_peddlers()]
     Peddler.on_spray = on_fake_spray
+    boss, boss_down_t = None, 0.0
+    if is_boss:
+        boss = Boss(*stage.BOSS_START)
+        Boss.summon_spots = stage.SUMMON_SPOTS
+        Boss.on_summon = on_boss_summon
+        Boss.on_phase = on_boss_phase
+        Boss.on_steal = on_boss_steal
+        Boss.on_drop_stolen = on_boss_drop
+        enemies.append(boss)
     game_world.add_objects(enemies, 1)
     Enemy.group = enemies
     Bullet.targets = ThrownUI.targets = enemies
@@ -105,24 +120,34 @@ def init():
     Enemy.target = player
     Explosion.targets_player = player
     Explosion.items = items
-    Enemy.drop_pool = [k for k, c in ITEM_CLASSES.items() if c.is_enemy_ui and k != 'boss_phase']   # 페이즈 표시기는 두목만 떨어뜨림
+    BossBullet.collision = EnergyBall.collision = collision
+    BossBullet.obstacles = EnergyBall.obstacles = pedestals
+    BossBullet.target = EnergyBall.target = BlastExplosion.target = player
+    BlastExplosion.items = items
+    Enemy.drop_pool = [k for k, c in ITEM_CLASSES.items() if c.is_enemy_ui and (is_boss or k != 'boss_phase')]   # 페이즈 표시기는 두목만 떨어뜨림
     Enemy.on_drop = on_enemy_ui_drop
     Player.on_receive = on_receive
     Enemy.show_hp = lambda: 'enemy_hp' in hud.active_kinds()
     Enemy.show_alarm = lambda: 'enemy_alarm' in hud.active_kinds()
+    Boss.show_phase = lambda: 'boss_phase' in hud.active_kinds()
     Thief.exit_gate = exit_gate
     Thief.on_steal = on_thief_steal
     Thief.on_escape = on_thief_escape
     Thief.leave_trail = lambda: 'minimap' not in hud.active_kinds()
     thieves = ThiefDirector(player, stage.THIEF_SPAWNS)
+    if is_boss:
+        thieves.timer = float('inf')       # 보스전에서는 도둑이 저절로 나오지 않고 두목이 부를 때만
     thieves.on_appear = on_thief_appear
     game_world.add_object(thieves, 0)
     hud = HUD(player, items, pedestals, f'{stage.FOLDER}/minimap.png', background.pixel_w, background.pixel_h)
     hud.score = score
     hud.enemies = Enemy.group
-    hud.exit_gate = exit_gate
+    hud.exit_gate = None if is_boss else exit_gate
+    hud.boss = boss
     hud.fake_exits = [(x, y) for x, y, _ in stage.EXIT_CANDIDATES if (x, y) != (exit_gate.x, exit_gate.y)]
     game_world.add_object(hud, 2)
+    if boss is not None:
+        hud.alert('결투 시작!', (255, 90, 70), 2.5)
     hide_cursor()      # 마우스 커서 대신 조준선 UI 가 있어야 조준점이 보임
 
 
@@ -218,6 +243,37 @@ def on_claim(item):
         hud.alert(f'{eul(item.name)} 손에 넣었다!', (150, 220, 255), 2.5)
 
 
+def on_boss_summon(kind, x, y):
+    """두목이 휘파람으로 부른 부하: 곧바로 보안관을 노림"""
+    if kind == 'thief':
+        m = Thief(x, y)
+    else:
+        m = {'grunt': Grunt, 'miner': Miner, 'peddler': Peddler}[kind](x, y)
+        if kind == 'grunt':
+            m.last_seen = (player.x, player.y)
+            m.face_toward(player.x - x, player.y - y)
+            m.set_state('chase')
+    game_world.add_object(m, 1)
+    Enemy.group.append(m)
+    if kind == 'thief':
+        on_thief_appear(m)
+    return m
+
+
+def on_boss_phase(phase):
+    text = {2: '두목이 휘파람을 분다! (페이즈 2: 부하 소환)', 3: '두목이 기를 모은다! (페이즈 3: 붉은 에너지탄)'}[phase]
+    hud.alert(text, (255, 110, 80), 3.5)
+
+
+def on_boss_steal(item):
+    item.stolen_at = score.clock
+    hud.alert(f'두목이 {eul(item.name)} 빼앗아 갔다!', (255, 120, 90), 3.0)
+
+
+def on_boss_drop(item):
+    hud.alert(f'{item.name} 떨어짐! 주워라!', (140, 255, 160), 2.5)
+
+
 def on_thief_appear(thief):
     hud.alert('무법자 도둑 출현!', (255, 200, 80), 3.0)
     hud.point_at(thief)
@@ -238,6 +294,7 @@ def on_thief_escape(thief, item):
 
 def finish():
     game_world.clear()
+    Bullet.live.clear()
 
 
 def update_world():
@@ -252,14 +309,21 @@ def update_world():
 
 
 def update():
+    global boss_down_t
     update_world()
     player.set_aim(*camera.to_world(*mouse_screen))
     hud.mouse = mouse_screen   # 카메라가 움직여도 조준점이 마우스를 따라가게
-    if exit_gate.reached(player):
+    if player.hp <= 0:
+        end_stage('gameover', ['보안관이 쓰러졌다'])
+    elif boss is not None:
+        if not boss.alive:
+            boss_down_t += game_framework.frame_time
+            if boss_down_t > 2.6:                        # 쓰러지는 모습을 보여 준 뒤 클리어
+                bonus = clear_bonus()
+                end_stage('clear', ['갱단 두목 "UI 수집가"를 쓰러뜨렸다', f'끝까지 지킨 UI 보너스 +{bonus:,}'])
+    elif exit_gate.reached(player):
         bonus = clear_bonus()
         end_stage('clear', [f'{exit_gate.name} 출구로 빠져나왔다', f'끝까지 지킨 UI 보너스 +{bonus:,}'])
-    elif player.hp <= 0:
-        end_stage('gameover', ['보안관이 쓰러졌다'])
 
 
 def draw_world():
