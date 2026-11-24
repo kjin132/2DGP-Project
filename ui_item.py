@@ -129,5 +129,11 @@ class EnemyAlarmItem(UIItem):
     is_enemy_ui = True
 
 
+class BossPhaseItem(UIItem):
+    """보스 페이즈 표시기: 켜 두면 두목의 지금 페이즈와 다음 패턴이 보이고, 에너지탄이 날아갈 곳이 미리 보임 (PRD 2.4, 2.7)"""
+    kind, name, icon = 'boss_phase', '보스 페이즈 표시기', 'item_boss_phase'
+    is_enemy_ui = True
+
+
 ITEM_CLASSES = {c.kind: c for c in (HPBarItem, MinimapItem, CrosshairItem, AmmoGaugeItem, ScoreBoardItem,
-                                    EnemyHPItem, EnemyAlarmItem)}
+                                    EnemyHPItem, EnemyAlarmItem, BossPhaseItem)}

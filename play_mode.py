@@ -105,7 +105,7 @@ def init():
     Enemy.target = player
     Explosion.targets_player = player
     Explosion.items = items
-    Enemy.drop_pool = [k for k, c in ITEM_CLASSES.items() if c.is_enemy_ui]
+    Enemy.drop_pool = [k for k, c in ITEM_CLASSES.items() if c.is_enemy_ui and k != 'boss_phase']   # 페이즈 표시기는 두목만 떨어뜨림
     Enemy.on_drop = on_enemy_ui_drop
     Player.on_receive = on_receive
     Enemy.show_hp = lambda: 'enemy_hp' in hud.active_kinds()
