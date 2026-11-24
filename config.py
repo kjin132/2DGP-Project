@@ -61,8 +61,8 @@ DYNAMITE_DAMAGE = 20       # 범위 안 보안관 피해
 # 무법자 도둑
 THIEF_STEAL_SPEED = 1.6    # 훔치는 동작 재생 배속 (약 0.6초)
 THIEF_FLEE_MUL = 1.15      # 훔친 뒤 도망갈 때는 더 빠름
-THIEF_FIRST_DELAY = 40     # 스테이지 시작 뒤 첫 도둑이 나타나기까지 (초)
-THIEF_INTERVAL = 50        # 도둑이 사라진 뒤 다음 도둑까지
+THIEF_FIRST_DELAY = 20     # 스테이지 시작 뒤 첫 도둑이 나타나기까지 (초). 출구를 서둘러 찾아도 도둑 추격은 한 번쯤 겪게
+THIEF_INTERVAL = 35        # 도둑이 사라진 뒤 다음 도둑까지
 THIEF_SPAWN_MIN_DIST = 700 # 보안관과 이만큼은 떨어진 곳에서 나타남
 
 # UI 던지기 (Q)
