@@ -11,6 +11,7 @@ class Bullet:
     collision = None    # 맵 충돌 격자
     obstacles = []      # 거치대처럼 따로 놓인 물체, play_mode 가 채워 줌
     targets = []        # 맞을 수 있는 적 목록
+    live = []           # 지금 날아가는 보안관 총알 (두목이 보고 피함)
 
     def __init__(self, x, y, angle):
         if Bullet.image is None:
@@ -21,10 +22,16 @@ class Bullet:
         self.vx = math.cos(angle) * BULLET_SPEED
         self.vy = math.sin(angle) * BULLET_SPEED
         self.life = BULLET_LIFE
+        Bullet.live.append(self)
 
     @property
     def sort_y(self):
         return self.y - self.height
+
+    def remove(self):
+        if self in Bullet.live:
+            Bullet.live.remove(self)
+        game_world.remove_object(self)
 
     def update(self):
         dt = game_framework.frame_time
@@ -34,12 +41,12 @@ class Bullet:
         # 맵은 총알의 바닥 위치(그림 위치에서 총구 높이만큼 아래)로 판정
         hit_map = Bullet.collision and Bullet.collision.blocks_bullet(self.x, self.y - self.height)
         if self.life <= 0 or hit_map or any(o.blocks_point(self.x, self.y) for o in Bullet.obstacles):
-            game_world.remove_object(self)
+            self.remove()
             return
         for e in Bullet.targets:
             if e.alive and e.hit_by_point(self.x, self.y):
                 e.take_hit(BULLET_DAMAGE)
-                game_world.remove_object(self)
+                self.remove()
                 return
 
     def draw(self):
