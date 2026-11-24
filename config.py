@@ -50,7 +50,7 @@ GRUNT_ATTACK_COOL = 0.6    # 한 번 휘두른 뒤 쉬는 시간
 
 # 다이너마이트 광부 (PRD 2.5 Breaker)
 MINER_THROW_RANGE = 360    # 이 거리 안이면 다이너마이트를 던짐
-MINER_AWARE_DIST = 560     # 이 거리 안의 거치대·바닥 UI 는 (보이지 않아도) 노리고 다가감
+MINER_AWARE_DIST = 560     # 이 거리 안의 거치대 UI 는 (보이지 않아도) 노리고 다가감
 MINER_THROW_COOL = 2.4     # 한 번 던진 뒤 쉬는 시간
 MINER_RELEASE_FRAME = 30   # 던지기 시트에서 손을 떠나는 장면
 DYNAMITE_FUSE = 0.45       # 떨어진 뒤 터지기까지 (피할 틈)

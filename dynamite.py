@@ -65,7 +65,7 @@ class Dynamite:
 
 
 class Explosion:
-    """폭발: 범위 안의 UI 내구도와 보안관 체력을 깎음 (터지는 순간 한 번)"""
+    """폭발: 범위 안의 거치대·손에 든 UI 내구도와 보안관 체력을 깎음 (터지는 순간 한 번). 바닥 UI 는 안 깎임"""
     sheet = None
     SCALE = 0.85
     targets_player = None       # 보안관 (play_mode 가 채워 줌)
@@ -85,7 +85,7 @@ class Explosion:
         for item in list(Explosion.items):
             if item.owner == 'player' and p is not None:
                 ix, iy = p.x, p.y                     # 들고 있는 UI 는 보안관과 함께 맞음
-            elif item.owner in ('floor', 'pedestal'):
+            elif item.owner == 'pedestal':           # 바닥에 놓인 UI 는 폭발에도 멀쩡함
                 ix, iy = item.x, item.y
             else:
                 continue

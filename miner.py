@@ -36,15 +36,13 @@ class Miner(Grunt):
         return Body.collision is None or Body.collision.line_clear(self.x, self.y + 10, x, y + 10)
 
     def choose_mark(self, sees_player):
-        """UI 먼저: 거치대 위 → 바닥 → 보안관이 든 것. 그다음이 보안관 자신 (PRD 2.5)"""
+        """UI 먼저: 거치대 위 → 보안관이 든 것. 그다음이 보안관 자신 (PRD 2.5). 바닥 UI 는 노리지 않음"""
         best, best_rank = None, None
         for it in UIItem.all:
             if it.is_enemy_ui:
                 continue
-            if it.owner == 'pedestal':
+            if it.owner == 'pedestal':           # 바닥에 놓인 UI 는 노리지 않음
                 rank = 0
-            elif it.owner == 'floor':
-                rank = 1
             elif it.owner == 'player' and sees_player:
                 rank = 2
             else:
