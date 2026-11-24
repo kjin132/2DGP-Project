@@ -37,7 +37,7 @@ class SpriteSheet:
     def finished(self, t):
         return not self.loop and t >= self.duration
 
-    def draw(self, i, x, y, scale=1.0, flip=False):
+    def draw(self, i, x, y, scale=1.0, flip=False, angle=0.0):
         """i 번째 프레임을 발 위치 (x, y) 에 그림. pico2d 는 아래쪽이 y=0."""
         scale *= self.size
         k = i + self.first
@@ -63,6 +63,10 @@ class SpriteSheet:
             up = self.h - yb
             self.image.clip_composite_draw(left, bottom + yb, self.w, up, 0, fl,
                                            x + dx, base + yb * lo + up * hi / 2, self.w * sx, up * hi)
+            return
+        if angle:                     # 돌려 그리기 (날아가는 에너지탄): 발 위치 대신 그림 가운데를 (x, y) 에
+            self.image.clip_composite_draw(left, bottom, self.w, self.h, angle, fl,
+                                           x, y, self.w * sx, self.h * scale)
             return
         self.image.clip_composite_draw(left, bottom, self.w, self.h, 0, fl,
                                        x + dx, y + dy, self.w * sx, self.h * scale)
