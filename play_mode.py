@@ -1,5 +1,6 @@
 from pico2d import *
 import sys
+import math
 import game_framework
 import game_world
 from player import Player
@@ -79,7 +80,7 @@ def init():
     Body.collision = Bullet.collision = ThrownUI.collision = collision
     pathfind.build(collision)          # 적 길찾기 격자 (맵마다 한 번)
     is_boss = getattr(stage, 'IS_BOSS', False)
-    exit_gate = ExitGate(*random.choice(stage.EXIT_CANDIDATES))
+    exit_gate = ExitGate(*pick_exit())
     if not is_boss:                    # 보스 스테이지는 출구가 없음 (소환된 도둑만 협곡 입구로 달아남)
         game_world.add_object(exit_gate, 1)
     items = [ITEM_CLASSES[k](x, y) for k, x, y in stage.build_items()]
@@ -242,6 +243,25 @@ def on_claim(item):
         if gained:
             score.popup(player.x, player.y + 20, f'+{gained}', (150, 220, 255))
         hud.alert(f'{eul(item.name)} 손에 넣었다!', (150, 220, 255), 2.5)
+
+
+def pick_exit():
+    """열릴 출구: 스테이지 1 은 한 곳 고정(규칙 학습용), 나머지는 무작위 (PRD 2.8.1).
+    무작위일 때 시작 지점에서 걸어서 가장 가까운 후보는 빼서, 출구가 바로 옆에 열려 금방 끝나는 판이 없게 함"""
+    cands = stage.EXIT_CANDIDATES
+    fixed = getattr(stage, 'EXIT_FIXED', None)
+    if fixed is not None:
+        return next(c for c in cands if c[2] == fixed)
+    if len(cands) <= 2:
+        return random.choice(cands)
+    sx, sy = stage.PLAYER_START
+
+    def walk_len(c):
+        path = pathfind.nav.find(sx, sy, c[0], c[1], limit=10 ** 6) or []
+        pts = [(sx, sy)] + path
+        return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])) if path else 1e9
+    nearest = min(cands, key=walk_len)
+    return random.choice([c for c in cands if c is not nearest])
 
 
 def on_boss_summon(kind, x, y):
