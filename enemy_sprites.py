@@ -4,9 +4,9 @@ from sprite import SpriteSheet
 
 _SPECS = {
     'thief': {
-        'walk_front': ('walk_front.png', 218, 270, 8, 33, (99, 261), True, 1.024),
-        'walk_side': ('walk_side.png', 216, 264, 8, 34, (100, 262), True, 1.0),
-        'walk_back': ('walk_back.png', 217, 266, 8, 30, (104, 261), True, 1.02),
+        'walk_front': ('walk_front.png', 170, 266, 8, 29, (65, 257), True, 1.016),
+        'walk_side': ('walk_side.png', 172, 260, 8, 32, (108, 257), True, 1.016),
+        'walk_back': ('walk_back.png', 164, 266, 8, 34, (94, 258), True, 1.032),
         'steal': ('steal.png', 218, 262, 8, 24, (109, 260), False, 1.004),
         'death': ('death.png', 344, 280, 8, 39, (139, 263), False, 1.004),
     },
