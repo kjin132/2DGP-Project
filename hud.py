@@ -7,6 +7,7 @@ import camera
 from config import SCREEN_W, SCREEN_H, MAX_HP, DANGER_HP
 from ui_item import UIItem
 from score import BLIND_MULT, BLIND_KINDS
+from boss import PATTERN_NAME
 
 
 def _img(name):
@@ -43,6 +44,10 @@ class HUD:
         self.bars = {k: _img('bar_' + k) for k in ('bg', 'ok', 'mid', 'low')}
         self.revive = {}                    # 되찾아서 다시 켜지는 UI: 종류 → 남은 깜빡임 시간
         self.pointers = []                  # 화면 밖 대상을 가리키는 화살표 [대상, 남은 시간]
+        self.boss = None                    # 보스 스테이지의 두목 (play_mode 가 채워 줌)
+        self.phase_frame = None
+        self.phase_nums = None
+        self.small_font = load_font('resources/font/Galmuri11.ttf', 18)
 
     # ---------- 어떤 UI 를 보여 줄지 ----------
     def shown_item(self, kind):
@@ -274,6 +279,64 @@ class HUD:
             text += f' ({target.name})'
         self.font.draw(sx - len(text) * 6, sy + 110 * camera.Z, text, (255, 240, 200))
 
+    # ---------- 보스 ----------
+    def outlined(self, font, x, y, text, color):
+        for ox, oy in ((-2, 0), (2, 0), (0, -2), (0, 2)):
+            font.draw(x + ox, y + oy, text, (40, 20, 10))
+        font.draw(x, y, text, color)
+
+    def draw_boss_bar(self):
+        """두목 이름은 늘, 체력 막대는 적 HP 바 UI 가 있을 때만 (정보 없이 싸우는 공포, PRD 3.3)"""
+        b = self.boss
+        if not b.alive:
+            return
+        name = '갱단 두목 "UI 수집가"'
+        y = 108                                          # 손 슬롯 바로 위 (두목이 다니는 화면 위쪽을 가리지 않게)
+        self.outlined(self.font, SCREEN_W / 2 - 115, y + 20, name, (255, 200, 170))
+        if 'enemy_hp' in self.active_kinds():
+            w = 420
+            ratio = max(0.0, b.hp / b.max_hp)
+            self.bars['bg'].draw(SCREEN_W / 2, y, w + 6, 16)
+            bar = self.bars['ok' if ratio > 2 / 3 else 'mid' if ratio > 1 / 3 else 'low']
+            bar.draw_to_origin(SCREEN_W / 2 - w / 2, y - 5, w * ratio, 10)
+            for k in (1 / 3, 2 / 3):                     # 페이즈가 바뀌는 자리 눈금
+                self.bars['bg'].draw(SCREEN_W / 2 - w / 2 + w * k, y, 3, 16)
+
+    def draw_phase(self, item):
+        """보스 페이즈 표시기: 지금 페이즈 숫자와 다음 패턴, 그때까지 남은 시간 (PRD 2.4)"""
+        if self.phase_frame is None:
+            self.phase_frame = _img('item_boss_phase')
+            self.phase_nums = [_img(f'num_{i}') for i in (1, 2, 3)]
+        b = self.boss
+        if b is None or not b.alive:
+            return
+        f = self.phase_frame
+        W = 300
+        s = W / f.w
+        H = f.h * s
+        cx = SCREEN_W - 16 - W / 2
+        cy = SCREEN_H - 16 - 226 - H / 2
+        if self.shown_item('minimap') is None:
+            cy += 230
+        f.draw(cx, cy, W, H)
+        # 틀 안의 검은 칸: 왼쪽 위 기준 x 262~730, y 292~528 (숫자는 왼쪽, 글자는 그 오른쪽)
+        left = cx - W / 2 + 262 * s
+        top, bottom = cy + H / 2 - 292 * s, cy + H / 2 - 528 * s
+        num = self.phase_nums[b.phase - 1]
+        nh = (top - bottom) * 0.8
+        nw = num.w * nh / num.h
+        num.draw(left + 6 + nw / 2, (top + bottom) / 2, nw, nh)
+        name, left_t = b.next_action
+        tx = left + nw + 14
+        mid = (top + bottom) / 2
+        self.small_font.draw(tx, mid + 21, '다음 패턴', (200, 160, 140))
+        color = (255, 120, 90) if left_t <= 0.8 else (255, 230, 200)
+        self.small_font.draw(tx, mid, PATTERN_NAME[name], color)
+        if left_t > 0:
+            self.small_font.draw(tx, mid - 21, f'{left_t:.1f}초 뒤', (220, 200, 180))
+        else:
+            self.small_font.draw(tx, mid - 21, '지금!', (255, 90, 70))
+
     def draw_danger(self):
         """HP 바가 없을 때 위험 상태면 화면 가장자리만 붉게 두근거림 (PRD 2.3)"""
         hp = self.player.hp
@@ -288,12 +351,15 @@ class HUD:
         if self.shown_item('hp') is None:          # HP 바가 하나도 없을 때만 (가짜 HP 바가 켜져 있어도 안 붉어짐)
             self.draw_danger()
         self.draw_pointers()
+        if self.boss is not None:
+            self.draw_boss_bar()
         self.draw_alerts()
         self.draw_slots()
         self.draw_prompt()
         aimed = False
         for kind, fn in (('hp', self.draw_hp), ('minimap', self.draw_minimap), ('ammo', self.draw_ammo),
-                         ('score', self.draw_score), ('crosshair', self.draw_crosshair)):
+                         ('score', self.draw_score), ('crosshair', self.draw_crosshair),
+                         ('boss_phase', self.draw_phase)):
             item = self.shown_item(kind)
             if item is None or (kind in self.revive and int(self.revive[kind] * 8) % 2):
                 continue
