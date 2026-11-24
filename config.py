@@ -69,3 +69,18 @@ THIEF_SPAWN_MIN_DIST = 700 # 보안관과 이만큼은 떨어진 곳에서 나�
 THROW_SPEED = 650
 THROW_RANGE = 420          # 이만큼 날아가면 떨어져 부서짐
 THROW_DAMAGE = 35          # 총알 3~4발 정도의 강한 공격
+
+# 보스 갱단 두목 "UI 수집가" (PRD 2.7)
+BOSS_HP = 1000
+BOSS_SCALE = 1.25          # 다른 캐릭터보다 크게
+BOSS_RANGE = 270           # 보안관과 이 거리를 유지하며 옆으로 돌며 싸움
+BOSS_BULLET_SPEED = 560    # 보안관 총알보다 느려서 보고 피할 수 있음
+BOSS_BULLET_DAMAGE = 8
+BOSS_DROP_CHANCE = 0.06    # 맞을 때마다 빼앗아 간 UI 하나를 떨어뜨릴 확률 (던진 UI 에 맞으면 5배)
+BOSS_PHASE_UI_CHANCE = 0.06   # 맞을 때마다 보스 페이즈 표시기를 떨어뜨릴 확률 (한 번만)
+BOSS_PULL_RANGE = 560      # UI 끌어당기기가 닿는 거리 (벽 너머는 안 됨)
+BOSS_BLAST_SPEED = 400     # 에너지탄 속도
+BOSS_BLAST_DAMAGE = 35
+BOSS_BLAST_RADIUS = 95
+BOSS_BLAST_UI_DAMAGE = 35
+BOSS_MAX_MINIONS = 4       # 소환한 부하가 동시에 이만큼까지
