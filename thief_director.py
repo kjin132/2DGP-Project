@@ -34,6 +34,8 @@ class ThiefDirector:
             self.on_appear(self.thief)
 
     def update(self):
+        if not self.spawns:                         # 보스전: 도둑은 두목이 부를 때만 (저절로 나올 자리가 없음)
+            return
         if self.thief is not None:
             if self.thief in Enemy.group:          # 아직 살아서 맵에 있음
                 return
