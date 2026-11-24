@@ -5,7 +5,7 @@ import time
 
 FILE = 'ranking.json'
 MAX = 10
-RANKS = ((30000, 'S'), (20000, 'A'), (10000, 'B'), (0, 'C'))   # 클리어 랭크 기준 (PRD 2.9)
+RANKS = ((20000, 'S'), (12000, 'A'), (6000, 'B'), (0, 'C'))   # 클리어 랭크 기준 (PRD 2.9, 자동 플레이로 본 점수대에 맞춰 낮춤)
 
 
 def grade(value, cleared):
