@@ -54,7 +54,7 @@ def handle_events():
         if event.type == SDL_QUIT:
             game_framework.quit()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE:
-            game_framework.quit()
+            to_title()                                          # 이번 판을 그만두고 타이틀로 (기록은 남기지 않음)
         elif event.type == SDL_KEYDOWN and event.key in STAGE_KEYS and STAGE_KEYS[event.key] < len(stages.STAGES):
             go_stage(STAGE_KEYS[event.key])                     # 테스트용: F1~F4 로 그 스테이지를 바로 시작 (F4 보스)
         elif event.type == SDL_MOUSEMOTION:
@@ -365,16 +365,31 @@ def new_game():
     go_stage(0)
 
 
+def to_title():
+    import title_mode
+    game_framework.change_mode(title_mode)
+
+
 def end_stage(kind, lines):
-    """클리어·게임 오버: 결과 화면을 위에 띄움 (점수·처치·최대 콤보·되찾은 UI)"""
+    """클리어·게임 오버: 결과 화면을 위에 띄움 (점수·처치·최대 콤보·되찾은 UI·블라인드 시간).
+    게임이 끝나면(게임 오버, 마지막 클리어) 랭크를 매기고 순위표에 기록 (PRD 2.9)"""
     import result_mode
-    lines = lines + [f'처치 {score.kills}   최대 콤보 {score.max_combo}   되찾은 UI {score.recovered}',
+    import ranking
+    blind = int(score.blind_time)
+    lines = lines + [f'처치 {score.kills}   최대 콤보 {score.max_combo}   되찾은 UI {score.recovered}   '
+                     f'블라인드 {blind // 60}분 {blind % 60:02d}초',
                      f'최종 점수 {score.value:,}']
     last = stage_no + 1 >= len(stages.STAGES)
+    over = kind == 'gameover' or last
     if kind == 'clear' and last:
         lines.insert(0, '모든 스테이지를 지나 왔다!')
-    result_mode.info = {'kind': kind, 'lines': lines, 'next': kind == 'clear' and not last,
-                        'stage': stage.NAME}
+    info = {'kind': kind, 'lines': lines, 'next': kind == 'clear' and not last, 'stage': stage.NAME,
+            'over': over}
+    if over:
+        grade = ranking.grade(score.value, kind == 'clear')
+        place, rows = ranking.add(score.value, grade, score.max_combo)
+        info.update(grade=grade, place=place, record=rows[place - 1]['id'] if place else None)
+    result_mode.info = info
     game_framework.push_mode(result_mode)
 
 
