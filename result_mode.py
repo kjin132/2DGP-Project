@@ -1,6 +1,8 @@
 """스테이지 클리어 / 게임 오버 화면: 게임 화면 위에 어둡게 덮고 결과를 보여 줌"""
 from pico2d import *
 import game_framework
+import math
+import random
 import play_mode
 import rank_mode
 from text_util import center
@@ -16,11 +18,13 @@ FADE = 0.6
 
 
 def init():
-    global font, big, dim, t
+    global font, big, dim, t, spark
     t = 0.0
     font = load_font('resources/font/Galmuri11.ttf', 26)
     big = load_font('resources/font/Galmuri11.ttf', 64)
     dim = load_image('resources/ui/dim.png')
+    spark = load_image('resources/effect/spark.png')
+    sparkles.clear()
     show_cursor()
 
 
@@ -56,6 +60,15 @@ def shown():
 def update():
     global t
     t += game_framework.frame_time
+    dt = game_framework.frame_time
+    if info.get('place') and t < 4:                     # NEW RECORD 둘레에 금빛 반짝이가 터짐
+        for _ in range(2):
+            if random.random() < 0.5:
+                sparkles.append([random.uniform(-230, 230), random.uniform(-26, 30), 1.0, random.uniform(14, 30)])
+    for s in sparkles:
+        s[1] += 30 * dt
+        s[2] -= dt * 1.4
+    sparkles[:] = [s for s in sparkles if s[2] > 0]
     if info.get('kind') == 'gameover':
         play_mode.update_world()          # 게임 오버 뒤에도 맵은 계속 움직임 (쓰러지는 동작, 돌아다니는 적)
 
@@ -105,21 +118,41 @@ def draw():
 def draw_record(y):
     """게임이 끝났을 때: 클리어 랭크와 새 기록 (PRD 2.9)"""
     g = info.get('grade', '-')
-    if g != '-':
-        pop = min(1.0, max(0.0, (t - 0.4) / 0.3))          # 랭크 글자가 커지며 나타남
-        if pop > 0:
-            size = int(110 * (1.6 - 0.6 * pop))
-            color = {'S': (255, 215, 90), 'A': (255, 160, 90), 'B': (150, 210, 255)}.get(g, (220, 220, 220))
-            f = rank_font(size)
-            center(f, SCREEN_W / 2 + 470, SCREEN_H / 2 + 40, g, color, size)        # 결과 글자들 오른쪽에 크게
-            center(font, SCREEN_W / 2 + 470, SCREEN_H / 2 - 40, '랭크', (230, 210, 170), 26)
+    if g != '-' and t >= STAMP_AT:
+        # 랭크 도장: 크게 날아와 '쾅' 찍히고, 찍힌 순간 흔들리며 먼지가 퍼짐
+        u = min(1.0, (t - STAMP_AT) / 0.14)
+        size = int(120 + 200 * (1 - u) ** 2)
+        hit = t - STAMP_AT - 0.14
+        jx = jy = 0
+        if 0 <= hit < 0.35:
+            amp = 10 * (1 - hit / 0.35)
+            jx, jy = random.uniform(-amp, amp), random.uniform(-amp, amp)
+        cx, cy = SCREEN_W / 2 + 470 + jx, SCREEN_H / 2 + 40 + jy
+        if 0 <= hit < 0.6:
+            k = hit / 0.6
+            spark.opacify(1 - k)
+            for i in range(14):
+                a = i / 14 * math.tau
+                r = 40 + 110 * k
+                spark.draw(cx + math.cos(a) * r, cy - 20 + math.sin(a) * r * 0.5, 22 * (1 - k) + 6, 22 * (1 - k) + 6)
+            spark.opacify(1.0)
+        color = {'S': (255, 215, 90), 'A': (255, 160, 90), 'B': (150, 210, 255)}.get(g, (220, 220, 220))
+        center(rank_font(size), cx, cy, g, color, size)        # 결과 글자들 오른쪽에 크게
+        center(font, SCREEN_W / 2 + 470, SCREEN_H / 2 - 40, '랭크', (230, 210, 170), 26)
     place = info.get('place')
     if place:
         if int(t * 3) % 2 == 0 or t > 3:
             center(font, SCREEN_W / 2, y - 10, f'NEW RECORD!  순위표 {place}위', (255, 120, 90), 26)
+        for x, yy, life, s in sparkles:                   # 금빛 반짝이
+            spark.opacify(min(1.0, life * 2))
+            spark.draw(SCREEN_W / 2 + x, y - 10 + yy, s * life, s * life)
+        spark.opacify(1.0)
 
 
 _rank_fonts = {}
+STAMP_AT = 0.6          # 랭크 도장이 찍히는 때
+sparkles = []           # NEW RECORD 반짝이 [x, y, 남은 시간, 크기]
+spark = None
 
 
 def rank_font(size):
