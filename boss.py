@@ -16,6 +16,7 @@ import math
 import random
 import game_world
 import camera
+import fx
 import shadow
 from pico2d import load_image
 from body import Body
@@ -181,6 +182,8 @@ class Boss(Enemy):
             Boss.on_drop_stolen(item)
 
     def die(self):
+        fx.shake(12, 1.6)                                 # 두목이 쓰러짐: 길게 흔들리며 천천히
+        fx.slowmo(0.3, 1.3)
         for item in list(self.stolen):                    # 빼앗은 UI 는 모두 흩뿌림
             self.drop_one(item)
         self.pull_target = None
@@ -430,6 +433,7 @@ class Boss(Enemy):
                 self.set_state('charge')
             return
         if self.state == 'charge':
+            fx.rumble(1.0 + 2.5 * max(0.0, 1 - self.charge_left / 1.6))    # 기가 모일수록 화면이 떨림
             self.charge_left -= dt
             if self.charge_left < 0.35:
                 self.aim_locked = True                     # 마지막 순간은 조준 고정 (피할 틈)
@@ -446,6 +450,7 @@ class Boss(Enemy):
                 ax, ay = self.aim
                 angle = math.atan2(ay - self.y, ax - hx)
                 game_world.add_object(EnergyBall(hx, self.y, HAND[1], angle), 1)
+                fx.shake(10, 0.45)
             if self.anim_done('energy_blast'):
                 self.set_state('charge_end')
             return

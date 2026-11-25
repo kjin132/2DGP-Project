@@ -2,6 +2,7 @@
 import math
 import random
 import game_framework
+import fx
 import game_world
 import camera
 import shadow
@@ -159,6 +160,8 @@ class Enemy(Body):
         return item
 
     def die(self):
+        if getattr(self, 'carried', None) is not None:
+            fx.slowmo(0.35, 0.4)                     # 훔쳐 가던 UI 를 되찾는 순간은 잠깐 느리게
         self.drop_carried()
         if Enemy.score is not None:
             Enemy.score.kill(self.points, self.x, self.y)

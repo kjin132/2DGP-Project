@@ -2,6 +2,7 @@ import math
 import random
 from pico2d import *
 import game_framework
+import fx
 import game_world
 import camera
 import sheriff_sprites
@@ -250,6 +251,8 @@ class Player(Body):
             return False
         self.hp = max(0, self.hp - damage)
         self.hurt_t = HURT_INVINCIBLE
+        low = 1 - min(1.0, self.hp / 60)                      # 체력이 낮을수록 세게 흔들림
+        fx.shake(3 + damage * 0.15 + low * 5, 0.25 + low * 0.15)
         held = [i for i, h in enumerate(self.hands) if h is not None]
         if held and random.random() < HURT_DROP_CHANCE:      # 맞으면 가끔 UI 를 놓침
             i = random.choice(held)

@@ -1,6 +1,7 @@
 """다이너마이트: 광부가 던지면 포물선으로 날아가 떨어진 뒤 잠깐 있다 터짐 (PRD 2.5 Breaker)"""
 import math
 import game_framework
+import fx
 import game_world
 import camera
 import shadow
@@ -76,6 +77,7 @@ class Explosion:
             Explosion.sheet = SpriteSheet('resources/boss/explosion.png', 384, 218, 8, 89, (192, 108), fps=40, loop=False)
         self.x, self.y = x, y
         self.t = 0.0
+        fx.shake_at(x, y, 9, 0.45)
         self.blast()
 
     def blast(self):

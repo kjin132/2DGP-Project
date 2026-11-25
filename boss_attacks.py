@@ -1,6 +1,7 @@
 """두목 "UI 수집가"의 공격: 쌍권총 총알, 붉은 에너지탄과 그 폭발, 끌어당겨지는 UI (PRD 2.7)"""
 import math
 import game_framework
+import fx
 import game_world
 import camera
 import shadow
@@ -113,6 +114,7 @@ class BlastExplosion:
         self.sheet = enemy_sprites.load('boss')['explosion']
         self.x, self.y = x, y
         self.t = 0.0
+        fx.shake_at(x, y, 13, 0.7, 1000)
         p = self.target
         if p is not None and math.hypot(p.x - x, (p.y - y) * 1.3) < BOSS_BLAST_RADIUS:
             p.take_hit(BOSS_BLAST_DAMAGE)

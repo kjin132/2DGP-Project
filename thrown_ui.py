@@ -1,6 +1,7 @@
 """Q 로 던진 UI: 마우스 쪽으로 날아가 적에게 맞으면 큰 피해. 맞든 안 맞든 부서져 사라짐 (PRD 2.1, 3.4)"""
 import math
 import game_framework
+import fx
 import game_world
 import camera
 from effects import Shards
@@ -38,6 +39,7 @@ class ThrownUI:
                 break
         if hit:
             hit.take_hit(THROW_DAMAGE)
+            fx.shake(7, 0.3)                          # 던진 UI 가 적에게 '쾅'
         wall = ThrownUI.collision is not None and ThrownUI.collision.blocks_bullet(self.x, self.y)
         if hit or wall or self.dist >= THROW_RANGE:
             self.shatter()
