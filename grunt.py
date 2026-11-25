@@ -185,6 +185,9 @@ class Grunt(Enemy):
 
     def search(self, dt):
         """놓치면 마지막으로 본 곳까지 가 본 뒤 다시 돌아다님 (PRD 2.5)"""
+        if self.last_seen is None:                    # 본 적이 없으면 찾을 곳이 없으니 다시 돌아다님
+            self.set_state('wander')
+            return
         if self.path_goal != self.last_seen:
             if not self.go_to(*self.last_seen):
                 self.set_state('wander')
@@ -196,6 +199,8 @@ class Grunt(Enemy):
     def think(self, dt):
         reach = VIEW_DIST if self.state in ('chase', 'cover', 'attack') else NOTICE_DIST   # 쫓는 중엔 더 멀리까지 놓치지 않음
         sees = self.target is not None and self.can_see(self.target, reach)
+        if sees:
+            self.last_seen = (self.target.x, self.target.y)   # 보일 때마다 기억 (쫓기 전에 바로 공격해도 놓치면 찾으러 갈 곳이 있게)
         if sees and self.state in ('wander', 'search', 'fetch'):
             self.set_state('chase')
         elif not sees and self.state == 'chase' and not self.in_reach():
