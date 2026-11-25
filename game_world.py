@@ -30,7 +30,7 @@ def render():
         if depth == 1:
             # 위쪽(먼 곳)에 있는 것부터 그려서 앞에 있는 것이 뒤를 가리게
             objs = layer + [o for src in extra_sources for o in src()]
-            for o in sorted(objs, key=lambda o: -getattr(o, 'sort_y', o.y)):
+            for o in sorted(objs, key=lambda o: -(o.sort_y if hasattr(o, 'sort_y') else o.y)):
                 o.draw()
         else:
             for o in layer:
