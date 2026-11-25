@@ -1,13 +1,11 @@
 """건물·소품의 윗부분을 캐릭터 위에 다시 그리는 조각들
 맵 그림을 높이 띠로 나눠 둔 조각마다 '바닥에 닿는 높이(sort_y)'가 있어서,
 캐릭터가 그보다 뒤(위쪽)에 있으면 조각이 캐릭터를 가린다.
-  스테이지 1: overlay.json + overlay_N.png (미리 잘라 둔 조각)
-  스테이지 2부터: collision.png 의 초록색 부분을 맵 그림에서 바로 잘라 만듦 (초록만 고치면 바로 반영)"""
+  모든 맵: overlay.png 하나 (맵 그림과 같은 크기). 캐릭터 위에 그릴 부분만 맵 그림 그대로 남기고 나머지는 투명.
+  그림 편집기로 overlay.png 를 고치면 바로 반영됨 (충돌 그림 collision.png 와는 따로)"""
 import ctypes
-import json
 import os
 import sdl2
-from pico2d import load_image
 import pico2d.pico2d as _p2
 import camera
 from collision import _read_png
@@ -31,41 +29,37 @@ class Piece:
         self.atlas.clip_draw_to_origin(self.ax, self.ay, self.w, self.h, sx, sy, self.w * Z, self.h * Z)
 
 
-STRIP = 128        # 초록 덩어리를 이 너비의 세로 띠로 나눔 (띠마다 바닥 높이가 달라도 자연스럽게 가리게)
-_HI = bytes(255 if i >= 128 else 0 for i in range(256))
-_LO = bytes(255 if i < 128 else 0 for i in range(256))
+STRIP = 128        # 덮는 덩어리를 이 너비의 세로 띠로 나눔 (띠마다 바닥 높이가 달라도 자연스럽게 가리게)
+CELL = 4           # 덩어리를 찾을 때 쓰는 칸 크기 (px)
+_NZ = bytes(0 if i == 0 else 255 for i in range(256))
 
 
-def _and(*bs):
+def _or(*bs):
     n = len(bs[0])
-    v = int.from_bytes(bs[0], 'little')
-    for b in bs[1:]:
-        v &= int.from_bytes(b, 'little')
+    v = 0
+    for b in bs:
+        v |= int.from_bytes(b, 'little')
     return v.to_bytes(n, 'little')
 
 
-def _green_pieces(folder):
-    """collision.png 의 초록 부분 → (그림, x, y, w, h, sort_y) 목록 (게임 좌표, 아래가 0)"""
-    info = json.load(open(f'{folder}/map.json'))
-    H, c = info['h'], info['grid']
-    cw, cols, rows = info['chunk_w'], info['cols'], info['rows']
-    w, h, pitch, col = _read_png(f'{folder}/collision.png')
-    # 초록 줄 마스크 (그림 위쪽이 0번 줄)
-    def green_row(y):
-        row = col[y * pitch:y * pitch + w * 4]
-        return _and(row[1::4].translate(_HI), row[0::4].translate(_LO), row[2::4].translate(_LO),
-                    row[3::4].translate(_HI))
-    # 4px 칸 격자에서 초록 칸 찾기
+def _overlay_pieces(folder):
+    """overlay.png (맵 그림과 같은 크기, 캐릭터 위에 그릴 부분만 맵 그림 그대로, 나머지는 투명)
+    → (그림, x, y, w, h, sort_y) 목록 (게임 좌표, 아래가 0).
+    보이는 부분을 CELL 칸으로 나눠 STRIP 띠마다 이어진 덩어리 하나를 한 조각으로 만들고,
+    그 덩어리의 맨 아래를 바닥 높이(sort_y)로 씀"""
+    w, h, pitch, img = _read_png(f'{folder}/overlay.png')
+    c = CELL
     gw, gh = w // c, h // c
+    alpha = img[3::4]                                       # 줄마다 w 바이트 (pitch == w*4)
     cells = set()
     for gy in range(gh):
-        m = green_row(gy * c + c // 2)
-        for gx in range(gw):
-            if m[gx * c + c // 2]:
-                cells.add((gx, gy))
-    if not cells:
-        return []
-    # 띠(STRIP) 단위로 묶고, 띠 안에서 이어진 덩어리마다 한 조각
+        rows = [alpha[(gy * c + k) * w:(gy * c + k + 1) * w].translate(_NZ) for k in range(c)]
+        m = _or(*rows)                                      # 칸 높이 안 어느 줄이든 보이면
+        m = _or(*(m[k::c][:gw] for k in range(c)))          # 칸 너비 안 어느 칸이든 보이면
+        x = m.find(255)
+        while x != -1:
+            cells.add((x, gy))
+            x = m.find(255, x + 1)
     pieces = []
     seen = set()
     sc = STRIP // c
@@ -86,40 +80,20 @@ def _green_pieces(folder):
         x1 = (max(p[0] for p in comp) + 1) * c
         y0 = min(p[1] for p in comp) * c
         y1 = (max(p[1] for p in comp) + 1) * c
-        pieces.append((x0, y0, x1, y1))
-    # 맵 그림 조각 읽기 (ground_열_행, 행 0 이 맵 아래쪽)
-    ground = {}
-    for i in range(cols):
-        for j in range(rows):
-            ground[(i, j)] = _read_png(f'{folder}/ground_{i}_{j}.png')
-    tops = {}                                               # 행 j 조각의 그림 위쪽 기준 윗줄
-    acc = 0
-    for j in range(rows):
-        acc += ground[(0, j)][1]
-        tops[j] = H - acc
-
-    def ground_row(y, x0, x1):
-        """그림 위쪽 기준 y 줄의 x0~x1 RGBA"""
-        j = next(k for k in range(rows) if tops[k] <= y)
-        out = bytearray()
-        x = x0
-        while x < x1:
-            i = x // cw
-            gp, gd = ground[(i, j)][2], ground[(i, j)][3]
-            e = min(x1, (i + 1) * cw)
-            ry = y - tops[j]
-            out += gd[ry * gp + (x - i * cw) * 4: ry * gp + (e - i * cw) * 4]
-            x = e
-        return out
+        pieces.append((x0, y0, x1, y1, set(comp)))
     result = []
-    for x0, y0, x1, y1 in pieces:
+    for x0, y0, x1, y1, comp in pieces:
         pw, ph = x1 - x0, y1 - y0
         buf = bytearray()
         for y in range(y0, y1):
-            px = ground_row(y, x0, x1)
-            px[3::4] = green_row(y)[x0:x1]
-            buf += px
-        result.append((bytes(buf), x0, H - y1, pw, ph, H - y1))
+            row = bytearray(img[y * pitch + x0 * 4:y * pitch + x1 * 4])
+            gy = y // c
+            for gx in range(x0 // c, x1 // c):            # 같은 사각형 안의 다른 덩어리 칸은 지움 (두 번 그리지 않게)
+                if (gx, gy) not in comp:
+                    o = (gx * c - x0) * 4
+                    row[o:o + c * 4] = bytes(c * 4)
+            buf += row
+        result.append((bytes(buf), x0, h - y1, pw, ph, h - y1))
     return result
 
 
@@ -134,17 +108,11 @@ def _texture(buf, w, h):
 
 class OverlaySet:
     def __init__(self, folder):
-        if not os.path.exists(f'{folder}/overlay.json'):
-            self.buckets = {}
-            for buf, x, y, w, h, sort_y in _green_pieces(folder):
-                self.add(Piece(_texture(buf, w, h), [0, 0, 0, w, h, x, y, sort_y]))
-            return
-        meta = json.load(open(f'{folder}/overlay.json'))
-        n = max(m[0] for m in meta) + 1
-        atlases = [load_image(f'{folder}/overlay_{i}.png') for i in range(n)]
         self.buckets = {}
-        for m in meta:
-            self.add(Piece(atlases[m[0]], m))
+        if not os.path.exists(f'{folder}/overlay.png'):
+            return
+        for buf, x, y, w, h, sort_y in _overlay_pieces(folder):
+            self.add(Piece(_texture(buf, w, h), [0, 0, 0, w, h, x, y, sort_y]))
 
     def add(self, p):
         for bx in range(p.x // BUCKET, (p.x + p.w) // BUCKET + 1):
