@@ -16,6 +16,8 @@ def _p(x, img_y):
 
 PLAYER_START = _p(760, 1360)           # 서쪽 마을 큰길
 
+TUMBLEWEEDS = True
+
 
 def build_items():
     """UI 5종. HP 바는 시작 지점 가까이, 나머지는 마을 곳곳에"""

@@ -8,6 +8,8 @@ FOLDER = 'resources/map/stage1'
 ITEM_DURABILITY = False   # UI 내구도는 스테이지 2부터 (PRD 2.2.1)
 PLAYER_START = (2560, 1470)
 
+TUMBLEWEEDS = True        # 바람에 굴러가는 회전초
+
 
 def build_items():
     """스테이지 1 에 떨어진 UI: HP 바(시작 지점 근처), 미니맵(서쪽 다리 건너), 점수판(남동쪽 길) (PRD 2.6)"""
