@@ -4,6 +4,9 @@ import math
 import random
 import game_framework
 import camera
+import fx
+from show import font as sized_font
+from text_util import outlined
 from config import SCREEN_W, SCREEN_H, MAX_HP, DANGER_HP
 from ui_item import UIItem
 from score import BLIND_MULT, BLIND_KINDS
@@ -48,6 +51,14 @@ class HUD:
         self.phase_frame = None
         self.phase_nums = None
         self.small_font = load_font('resources/font/Galmuri11.ttf', 18)
+        self.show = None                    # 화면 연출 (play_mode 가 채워 줌)
+        self.gold = _img('gold_edge')
+        self.dim = _img('dim')
+        self.combo_seen = 0                 # 지난 프레임의 콤보 수 (늘면 숫자가 튐, 끊기면 깨짐)
+        self.combo_pop = 0.0
+        self.tier_pop = 0.0
+        self.tier_seen = 1.0
+        self.combo_bits = []                # 끊긴 콤보 글자 조각 [글자, x, y, vx, vy, 남은 시간]
 
     # ---------- 어떤 UI 를 보여 줄지 ----------
     def shown_item(self, kind):
@@ -88,6 +99,9 @@ class HUD:
 
     def update(self):
         self.t += game_framework.frame_time
+        if self.show is not None:
+            self.show.update()
+        self.update_combo(fx.real_dt)
         for a in self.alerts:
             a[2] -= game_framework.frame_time
         self.alerts = [a for a in self.alerts if a[2] > 0]
@@ -106,10 +120,18 @@ class HUD:
     def point_at(self, target, time=4.0):
         self.pointers.append([target, time])
 
+    def pointer_rate(self, target):
+        """화살표 깜빡임 빠르기: UI 를 든 도둑이 출구에 가까울수록 빨라짐 (PRD 2.10 긴장감)"""
+        gate = self.exit_gate
+        if getattr(target, 'carried', None) is None or gate is None:
+            return 4
+        d = math.hypot(target.x - gate.x, target.y - gate.y)
+        return 4 + 14 * max(0.0, 1 - d / 1600)
+
     def draw_pointers(self):
         """화면 밖에 있는 대상 쪽 화면 가장자리에 깜빡이는 화살표"""
         for target, left in self.pointers:
-            if int(left * 4) % 2:
+            if int(self.t * self.pointer_rate(target)) % 2:
                 continue
             sx, sy = camera.to_screen(target.x, target.y + 40)
             if 0 <= sx <= SCREEN_W and 0 <= sy <= SCREEN_H:
@@ -222,9 +244,56 @@ class HUD:
         if item.is_fake:          # 가짜 점수판은 켜 둔 UI 를 다 세어 그럴듯한 배율을 보여 줌
             blind = BLIND_MULT[len({i.kind for i in self.items if i.active and i.kind in BLIND_KINDS})]
         info = f'블라인드 x{blind:.1f}'
-        if sc.combo >= 2:
-            info = f'{sc.combo} 콤보 x{sc.combo_mult():.1f}   ' + info
         self.font.draw(cx - len(info) * 6.5, cy - h / 2 - 14, info, (255, 230, 160))
+        self.draw_combo(cx + W / 2 + 16, cy)
+
+    # ---------- 콤보 ----------
+    TIER_COLOR = {1.0: (255, 245, 225), 1.5: (255, 225, 90), 2.0: (255, 160, 60), 2.5: (255, 80, 60)}
+
+    def update_combo(self, dt):
+        sc = self.score
+        if sc is None:
+            return
+        if sc.combo > self.combo_seen:
+            self.combo_pop = 1.0                       # 숫자가 '통' 튐
+            if sc.combo_mult() > self.tier_seen:
+                self.tier_pop = 1.0                    # 배율 단계가 올라감
+        elif sc.combo == 0 and self.combo_seen >= 3 and self.shown_item('score') is not None:
+            self.break_combo(self.combo_seen)          # 콤보가 끊겨 글자가 깨져 흩어짐
+        self.combo_seen = sc.combo
+        self.tier_seen = sc.combo_mult() if sc.combo else 1.0
+        self.combo_pop = max(0.0, self.combo_pop - dt * 4)
+        self.tier_pop = max(0.0, self.tier_pop - dt * 1.5)
+        for b in self.combo_bits:
+            b[1] += b[3] * dt
+            b[2] += b[4] * dt
+            b[4] -= 900 * dt
+            b[5] -= dt
+        self.combo_bits = [b for b in self.combo_bits if b[5] > 0]
+
+    def break_combo(self, n):
+        x = SCREEN_W / 2 + 75 + 16
+        y = SCREEN_H - 12 - 60
+        for i, ch in enumerate(f'{n} COMBO'):
+            if ch != ' ':
+                self.combo_bits.append([ch, x + i * 22, y, random.uniform(-160, 160), random.uniform(120, 320), 0.8])
+
+    def draw_combo(self, x, y):
+        """점수판 오른쪽에 큰 콤보 숫자: 늘 때마다 튀고, 배율 단계마다 색이 바뀌며 번쩍임"""
+        sc = self.score
+        for ch, bx, by, _, _, left in self.combo_bits:
+            outlined(sized_font(30), bx, by, ch, (170, 150, 140) if left < 0.4 else (255, 120, 90))
+        if sc.combo < 2:
+            return
+        mult = sc.combo_mult()
+        color = self.TIER_COLOR.get(mult, (255, 245, 225))
+        size = 34 + 18 * self.combo_pop
+        if self.tier_pop > 0 and int(self.t * 20) % 2:
+            color = (255, 255, 255)
+        outlined(sized_font(size), x, y + 6, f'{sc.combo}', color)
+        nx = x + len(str(sc.combo)) * size * 0.62 + 10
+        outlined(sized_font(20), nx, y + 14, 'COMBO', color)
+        outlined(sized_font(20 + 10 * self.tier_pop), nx, y - 8, f'x{mult:.1f}', color)
 
     def draw_crosshair(self, item):
         """가짜 조준선은 실제 탄이 나가는 방향과 조금 어긋나고, 손상되면 흔들림 (PRD 2.5)"""
@@ -337,19 +406,43 @@ class HUD:
         else:
             self.small_font.draw(tx, mid - 21, '지금!', (255, 90, 70))
 
-    def draw_danger(self):
-        """HP 바가 없을 때 위험 상태면 화면 가장자리만 붉게 두근거림 (PRD 2.3)"""
+    def heartbeat(self):
+        """심장 박동 (0~1): 두 번 '쿵쿵' 뛰고 쉼. 체력이 낮을수록 빨리 뜀"""
+        hp = self.player.hp
+        bpm = 70 + 80 * (1 - hp / DANGER_HP)
+        u = (self.t * bpm / 60) % 1.0
+        return max(math.exp(-((u - 0.0) / 0.07) ** 2), 0.7 * math.exp(-((u - 0.22) / 0.07) ** 2))
+
+    def draw_danger(self, with_edge):
+        """위험 상태: 화면이 심장 박동에 맞춰 어둑해지고, HP 바가 없으면 가장자리가 붉게 두근거림 (PRD 2.3)"""
         hp = self.player.hp
         if hp <= 0 or hp > DANGER_HP:
             return
-        beat = 0.5 + 0.5 * abs(math.sin(self.t * (3 + 3 * (1 - hp / DANGER_HP))))   # 낮을수록 빨리 뜀
-        self.danger.opacify(0.45 + 0.55 * beat)
-        self.danger.draw(SCREEN_W / 2, SCREEN_H / 2, SCREEN_W, SCREEN_H)
-        self.danger.opacify(1.0)
+        beat = self.heartbeat()
+        self.dim.opacify(0.10 + 0.18 * beat)
+        self.dim.draw(SCREEN_W / 2, SCREEN_H / 2, SCREEN_W, SCREEN_H)
+        self.dim.opacify(1.0)
+        if with_edge:
+            self.danger.opacify(0.45 + 0.55 * beat)
+            self.danger.draw(SCREEN_W / 2, SCREEN_H / 2, SCREEN_W, SCREEN_H)
+            self.danger.opacify(1.0)
+
+    def draw_blind_edge(self):
+        """점수판을 켜 두고 블라인드 배율이 클 때 (다른 UI 가 1개 이하): 가장자리에 금빛 기운이 맥박처럼 (위험하지만 점수가 크게 붙음)"""
+        if self.score is None or not self.score.board_active() or self.score.blind_mult() < 1.6:
+            return                                         # 점수판이 꺼져 있으면 배율이 의미 없으니 안 보임
+        k = 0.25 + 0.2 * (0.5 + 0.5 * math.sin(self.t * 3.2))
+        if self.score.blind_mult() >= 2.0:
+            k += 0.12
+        self.gold.opacify(k)
+        self.gold.draw(SCREEN_W / 2, SCREEN_H / 2, SCREEN_W, SCREEN_H)
+        self.gold.opacify(1.0)
 
     def draw(self):
-        if self.shown_item('hp') is None:          # HP 바가 하나도 없을 때만 (가짜 HP 바가 켜져 있어도 안 붉어짐)
-            self.draw_danger()
+        if self.show is not None:
+            self.show.draw_under()
+        self.draw_blind_edge()
+        self.draw_danger(self.shown_item('hp') is None)   # 붉은 가장자리는 HP 바가 하나도 없을 때만 (가짜 HP 바가 켜져 있어도 안 붉어짐)
         self.draw_pointers()
         if self.boss is not None:
             self.draw_boss_bar()
@@ -370,3 +463,5 @@ class HUD:
             fn(item)
         if not aimed:
             self.draw_aim_dot()
+        if self.show is not None:
+            self.show.draw()
