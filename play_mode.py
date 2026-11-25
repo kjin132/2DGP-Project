@@ -18,6 +18,8 @@ from miner import Miner
 from peddler import Peddler
 from dynamite import Explosion
 from boss import Boss
+from show import Show
+from ambient import Ambient
 from boss_attacks import BossBullet, EnergyBall, BlastExplosion
 from enemy import Enemy
 import pathfind
@@ -29,6 +31,7 @@ from thief import Thief
 from thief_director import ThiefDirector
 import stages
 import camera
+import fx
 from config import SCREEN_H
 
 player = None
@@ -71,6 +74,7 @@ def handle_events():
 def init():
     global player, background, items, pedestals, hud, enemies, exit_gate, score, thieves, stage, boss, boss_down_t
     stage = stages.STAGES[stage_no]
+    fx.reset()
     background = Background(stage.FOLDER)
     game_world.add_object(background, 0)
     camera.set_bounds(background.pixel_w, background.pixel_h)
@@ -143,10 +147,12 @@ def init():
     game_world.add_object(thieves, 0)
     hud = HUD(player, items, pedestals, f'{stage.FOLDER}/minimap.png', background.pixel_w, background.pixel_h)
     hud.score = score
+    hud.show = Show(stage.NAME, boss=is_boss)
     hud.enemies = Enemy.group
     hud.exit_gate = None if is_boss else exit_gate
     hud.boss = boss
     hud.fake_exits = [(x, y) for x, y, _ in stage.EXIT_CANDIDATES if (x, y) != (exit_gate.x, exit_gate.y)]
+    game_world.add_object(Ambient(stage), 1)
     game_world.add_object(hud, 2)
     if boss is not None:
         hud.alert('결투 시작!', (255, 90, 70), 2.5)
@@ -297,6 +303,7 @@ def on_boss_drop(item):
 
 def on_thief_appear(thief):
     hud.alert('무법자 도둑 출현!', (255, 200, 80), 3.0)
+    hud.show.wanted()
     hud.point_at(thief)
 
 
@@ -331,7 +338,11 @@ def update_world():
 
 def update():
     global boss_down_t
+    real = game_framework.frame_time
+    fx.update(real)
+    game_framework.frame_time = real * fx.scale()      # 슬로 모션·컷인 멈춤
     update_world()
+    game_framework.frame_time = real
     player.set_aim(*camera.to_world(*mouse_screen))
     hud.mouse = mouse_screen   # 카메라가 움직여도 조준점이 마우스를 따라가게
     if player.hp <= 0:
@@ -373,7 +384,8 @@ def go_stage(no, keep=None):
     """no 번째 스테이지를 새로 시작. keep 은 이어받을 점수 기록 (None 이면 0점부터)"""
     global stage_no, carry
     stage_no, carry = no, keep
-    game_framework.change_mode(sys.modules[__name__])
+    import loading_mode
+    loading_mode.go(sys.modules[__name__], no)          # 로딩 화면을 거쳐 시작
 
 
 def next_stage():
@@ -388,7 +400,8 @@ def new_game():
 
 def to_title():
     import title_mode
-    game_framework.change_mode(title_mode)
+    import loading_mode
+    loading_mode.go(title_mode)
 
 
 def end_stage(kind, lines):

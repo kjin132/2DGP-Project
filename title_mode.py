@@ -70,8 +70,7 @@ def choose(i):
 
 
 def start_game():
-    play_mode.stage_no, play_mode.carry = 0, None
-    game_framework.change_mode(play_mode)
+    play_mode.go_stage(0)                     # 로딩 화면을 거쳐 스테이지 1
 
 
 def handle_events():
@@ -126,4 +125,8 @@ def draw():
         else:
             center(font, x, MENU_Y, m, (210, 195, 175), MENU_SIZE)
     small.draw(14, 18, 'Enter·클릭: 고르기   ESC: 끝내기', (190, 175, 160))
+    if t < 0.45:                              # 검은 화면에서 밝아짐
+        dim.opacify(1 - t / 0.45)
+        dim.draw(SCREEN_W / 2, SCREEN_H / 2, SCREEN_W, SCREEN_H)
+        dim.opacify(1.0)
     update_canvas()
