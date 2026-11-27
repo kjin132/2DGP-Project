@@ -57,7 +57,9 @@ def handle_events():
         if event.type == SDL_QUIT:
             game_framework.quit()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE:
-            to_title()                                          # 이번 판을 그만두고 타이틀로 (기록은 남기지 않음)
+            import pause_mode
+            player.held = set()                                 # 누르고 있던 이동 키는 놓은 것으로 (멈춘 동안 떼면 놓침)
+            game_framework.push_mode(pause_mode)                # 일시 정지: 시간이 멈추고 이어서·다시·나가기 중 고름
         elif event.type == SDL_KEYDOWN and event.key in STAGE_KEYS and STAGE_KEYS[event.key] < len(stages.STAGES):
             go_stage(STAGE_KEYS[event.key])                     # 테스트용: F1~F4 로 그 스테이지를 바로 시작 (F4 보스)
         elif event.type == SDL_MOUSEMOTION:
