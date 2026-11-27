@@ -53,7 +53,6 @@ boss_down_t = 0.0         # 두목이 쓰러진 뒤 흐른 시간
 
 
 def handle_events():
-    global mouse_screen
     for event in get_events():
         if event.type == SDL_QUIT:
             game_framework.quit()
@@ -62,10 +61,11 @@ def handle_events():
         elif event.type == SDL_KEYDOWN and event.key in STAGE_KEYS and STAGE_KEYS[event.key] < len(stages.STAGES):
             go_stage(STAGE_KEYS[event.key])                     # 테스트용: F1~F4 로 그 스테이지를 바로 시작 (F4 보스)
         elif event.type == SDL_MOUSEMOTION:
-            mouse_screen = (event.x, SCREEN_H - 1 - event.y)
+            read_mouse(event.x, event.y)
             player.set_aim(*camera.to_world(*mouse_screen))    # 같은 프레임에 누른 Q·클릭도 새 위치로
         elif event.type == SDL_MOUSEBUTTONDOWN and event.button == SDL_BUTTON_LEFT:
-            player.set_aim(*camera.to_world(event.x, SCREEN_H - 1 - event.y))
+            read_mouse(event.x, event.y)
+            player.set_aim(*camera.to_world(*mouse_screen))
             player.fire()
         else:
             player.handle_event(event)
@@ -340,6 +340,30 @@ def update_world():
     camera.follow(player.x, player.y + 40)
 
 
+def read_mouse(ex=None, ey=None):
+    """마우스 위치를 게임 화면 좌표로 (아래가 0).
+    이벤트 좌표가 없으면 지금 위치를 바로 읽음 (움직임 이벤트를 기다리지 않아 조준선이 늦게 따라오지 않음).
+    창 크기와 실제 그려지는 화소 크기가 다르면(윈도우 화면 배율) 그 비율로 맞춰 그림과 같은 좌표로 바꿈"""
+    global mouse_screen
+    import ctypes
+    from sdl2 import SDL_GetMouseState, SDL_GetMouseFocus, SDL_GetWindowSize, SDL_GetRendererOutputSize
+    from pico2d import pico2d as _p
+    if ex is None:
+        if not SDL_GetMouseFocus():                 # 마우스가 창 밖이면 마지막 위치 그대로
+            return
+        x, y = ctypes.c_int(), ctypes.c_int()
+        SDL_GetMouseState(ctypes.byref(x), ctypes.byref(y))
+        ex, ey = x.value, y.value
+    ww, wh = ctypes.c_int(), ctypes.c_int()
+    rw, rh = ctypes.c_int(), ctypes.c_int()
+    SDL_GetWindowSize(_p.window, ctypes.byref(ww), ctypes.byref(wh))
+    SDL_GetRendererOutputSize(_p.renderer, ctypes.byref(rw), ctypes.byref(rh))
+    sx = rw.value / ww.value if ww.value and rw.value else 1.0      # 창 좌표 → 실제로 그려지는 화소 좌표
+    sy = rh.value / wh.value if wh.value and rh.value else 1.0
+    h = rh.value or SCREEN_H
+    mouse_screen = (ex * sx, h - 1 - ey * sy)
+
+
 def update():
     global boss_down_t
     real = game_framework.frame_time
@@ -347,8 +371,10 @@ def update():
     game_framework.frame_time = real * fx.scale()      # 슬로 모션·컷인 멈춤
     update_world()
     game_framework.frame_time = real
+    read_mouse()
     player.set_aim(*camera.to_world(*mouse_screen))
     hud.mouse = mouse_screen   # 카메라가 움직여도 조준점이 마우스를 따라가게
+    hide_cursor()              # 다른 창을 다녀와도 윈도우 커서가 다시 보이지 않게 (조준선이 커서 역할)
     if player.hp <= 0:
         end_stage('gameover', ['보안관이 쓰러졌다'])
     elif boss is not None:
