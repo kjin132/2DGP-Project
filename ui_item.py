@@ -60,7 +60,7 @@ class UIItem:
 
     @property
     def active(self):
-        return self.owner in ('player', 'pedestal')
+        return self.owner in ('player', 'pedestal', 'builtin')   # builtin: 스테이지가 기본으로 준 UI (줍거나 잃지 않음)
 
     def update(self):
         self.t += game_framework.frame_time

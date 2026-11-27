@@ -9,6 +9,7 @@ ITEM_DURABILITY = False   # UI 내구도는 스테이지 2부터 (PRD 2.2.1)
 PLAYER_START = (2560, 1470)
 
 TUMBLEWEEDS = True        # 바람에 굴러가는 회전초
+BUILTIN_UI = ('crosshair', 'ammo')   # 스테이지 1 은 조준선·탄약 게이지를 처음부터 가지고 있음 (맵에 떨어진 아이템이 아님)
 
 
 def build_items():

@@ -89,6 +89,10 @@ def init():
         game_world.add_object(exit_gate, 1)
     items = [ITEM_CLASSES[k](x, y) for k, x, y in stage.build_items()]
     game_world.add_objects(items, 1)
+    for k in getattr(stage, 'BUILTIN_UI', ()):       # 기본으로 가진 UI: 맵에 없고 손·거치대도 차지하지 않고 늘 켜져 있음
+        it = ITEM_CLASSES[k](0, 0)
+        it.owner = 'builtin'
+        items.append(it)
     Player.items = UIItem.all = items
     UIItem.has_durability = stage.ITEM_DURABILITY     # 스테이지 2부터 UI 가 폭발에 닳음 (PRD 2.2.1)
     UIItem.on_broken = on_ui_broken
