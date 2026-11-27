@@ -305,6 +305,15 @@ class HUD:
             mx, my = px + dx * math.cos(a) - dy * math.sin(a), py + dx * math.sin(a) + dy * math.cos(a)
         self.crosshair.draw(mx, my, 48, 48)
 
+    def draw_reload(self):
+        """탄약 게이지가 없어도 재장전은 됨: 화면 아래(손 슬롯 위)에 '장전 중' 과 진행 막대"""
+        from config import RELOAD_TIME
+        done = 1 - self.player.reload_t / RELOAD_TIME
+        y = 16 + 64 + 34
+        text = '장전 중' + '.' * (1 + int(self.t * 4) % 3)
+        outlined(sized_font(24), SCREEN_W / 2 - 42, y + 14, text, (255, 225, 150))
+        self.draw_bar(SCREEN_W / 2, y - 6, 150, done)
+
     def draw_aim_dot(self):
         """조준선 UI 가 없을 때는 마우스 위치에 작은 점만 (방향만 알 수 있게)"""
         self.aim_dot.draw(*self.mouse, 10, 10)
@@ -463,5 +472,7 @@ class HUD:
             fn(item)
         if not aimed:
             self.draw_aim_dot()
+        if self.player.reload_t > 0 and self.shown_item('ammo') is None:
+            self.draw_reload()
         if self.show is not None:
             self.show.draw()
