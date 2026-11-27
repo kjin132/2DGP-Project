@@ -69,6 +69,11 @@ class Score:
         self.value += gained
         return gained
 
+    def reward(self, amount):
+        """배율·점수판과 상관없이 그대로 더함 (스테이지 탈출 기본 점수)"""
+        self.value += amount
+        return amount
+
     def kill(self, base, x, y):
         """적 처치: 콤보를 잇고 점수를 더함. 얻은 점수를 그 자리에 띄움"""
         self.kills += 1

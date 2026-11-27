@@ -382,10 +382,14 @@ def update():
             boss_down_t += game_framework.frame_time
             if boss_down_t > 2.6:                        # 쓰러지는 모습을 보여 준 뒤 클리어
                 bonus = clear_bonus()
-                end_stage('clear', ['갱단 두목 "UI 수집가"를 쓰러뜨렸다', f'끝까지 지킨 UI 보너스 +{bonus:,}'])
+                base = clear_points()
+                end_stage('clear', ['갱단 두목 "UI 수집가"를 쓰러뜨렸다',
+                                    f'클리어 점수 +{base:,}   끝까지 지킨 UI 보너스 +{bonus:,}'])
     elif exit_gate.reached(player):
         bonus = clear_bonus()
-        end_stage('clear', [f'{exit_gate.name} 출구로 빠져나왔다', f'끝까지 지킨 UI 보너스 +{bonus:,}'])
+        base = clear_points()
+        end_stage('clear', [f'{exit_gate.name} 출구로 빠져나왔다',
+                            f'탈출 점수 +{base:,}   끝까지 지킨 UI 보너스 +{bonus:,}'])
 
 
 def draw_world():
@@ -401,6 +405,14 @@ def draw():
 def kept_items():
     """끝까지 지킨 내 UI: 손에 들었거나 거치대에 올려 둔 것 (적 UI 는 빼고)"""
     return [i for i in items if i.owner in ('player', 'pedestal') and not i.is_enemy_ui and not i.is_fake]
+
+
+CLEAR_POINTS = (1000, 2000, 3000, 5000)    # 스테이지를 빠져나오기만 해도 받는 기본 점수 (점수판·배율과 상관없이)
+
+
+def clear_points():
+    """탈출 기본 점수: 뒤 스테이지일수록 큼"""
+    return score.reward(CLEAR_POINTS[min(stage_no, len(CLEAR_POINTS) - 1)])
 
 
 def clear_bonus():
