@@ -1,4 +1,5 @@
 import json
+import math
 from pico2d import load_image
 import camera
 
@@ -31,9 +32,12 @@ class Background:
             cr, ct = min(r, x0 + img.w), min(t, y0 + img.h)
             if cr <= cl or ct <= cb:
                 continue
-            sl, sb = int(cl - x0), int(cb - y0)
-            w, h = int(cr - cl), int(ct - cb)
-            img.clip_draw_to_origin(sl, sb, w, h, (cl - l) * Z, (cb - b) * Z, w * Z, h * Z)
+            # 조각 안의 정수 화소 범위로 넓혀 자르고, 그 화소가 놓일 자리에 그림
+            # (카메라가 반 화소에 있을 때 잘린 폭을 버림하면 조각 이음매에 1px 빈 줄이 생겼음)
+            sl, sb = math.floor(cl - x0), math.floor(cb - y0)
+            w = min(img.w, math.ceil(cr - x0)) - sl
+            h = min(img.h, math.ceil(ct - y0)) - sb
+            img.clip_draw_to_origin(sl, sb, w, h, round((x0 + sl - l) * Z), round((y0 + sb - b) * Z), w * Z, h * Z)
 
 
 def img_bottom(bg, j):
