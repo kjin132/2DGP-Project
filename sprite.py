@@ -57,12 +57,16 @@ class SpriteSheet:
             top = self.ay                                 # 발에서 셀 위쪽까지
             lo = scale * mul
             hi = scale * (top - belt * mul) / (top - belt)
-            base = y - foot * lo                          # 아래쪽 조각의 바닥
-            self.image.clip_composite_draw(left, bottom, self.w, yb, 0, fl,
-                                           x + dx, base + yb * lo / 2, self.w * sx, yb * lo)
+            # 아래·위 두 조각을 화면 정수 화소 경계에서 딱 맞붙임 (따로 버림하면 벨트 자리에 1px 투명 줄이 생겼음)
+            b0 = round(y - foot * lo)                     # 아래쪽 조각의 바닥
+            b1 = round(y - foot * lo + yb * lo)           # 벨트 (두 조각의 경계)
             up = self.h - yb
+            b2 = round(y - foot * lo + yb * lo + up * hi) # 위쪽 조각의 꼭대기
+            cx = x + dx
+            self.image.clip_composite_draw(left, bottom, self.w, yb, 0, fl,
+                                           cx, b0 + (b1 - b0) / 2, self.w * sx, b1 - b0)
             self.image.clip_composite_draw(left, bottom + yb, self.w, up, 0, fl,
-                                           x + dx, base + yb * lo + up * hi / 2, self.w * sx, up * hi)
+                                           cx, b1 + (b2 - b1) / 2, self.w * sx, b2 - b1)
             return
         if angle:                     # 돌려 그리기 (날아가는 에너지탄): 발 위치 대신 그림 가운데를 (x, y) 에
             self.image.clip_composite_draw(left, bottom, self.w, self.h, angle, fl,
