@@ -4,7 +4,7 @@ import math
 import game_framework
 import game_world
 from player import Player
-from body import Body
+from body import Body, BODY_HALF_W, BODY_BOX_H
 from background import Background
 from collision import CollisionMap
 from overlay import OverlaySet
@@ -85,11 +85,12 @@ def init():
     game_world.extra_sources.append(overlays.visible)    # 건물 윗부분이 캐릭터를 가리게
     Body.collision = Bullet.collision = ThrownUI.collision = collision
     pathfind.build(collision)          # 적 길찾기 격자 (맵마다 한 번)
+    fit_layout()                       # 배치 자리가 벽 안이거나 갈 수 없는 곳이면 가까운 갈 수 있는 곳으로
     is_boss = getattr(stage, 'IS_BOSS', False)
     exit_gate = ExitGate(*pick_exit())
     if not is_boss:                    # 보스 스테이지는 출구가 없음 (소환된 도둑만 협곡 입구로 달아남)
         game_world.add_object(exit_gate, 1)
-    items = [ITEM_CLASSES[k](x, y) for k, x, y in stage.build_items()]
+    items = [ITEM_CLASSES[k](x, y) for k, x, y in layout['items']]
     game_world.add_objects(items, 1)
     for k in getattr(stage, 'BUILTIN_UI', ()):       # 기본으로 가진 UI: 맵에 없고 손·거치대도 차지하지 않고 늘 켜져 있음
         it = ITEM_CLASSES[k](0, 0)
@@ -103,21 +104,21 @@ def init():
         score.load(carry)                 # 점수·처치 수·최대 콤보·되찾은 UI 는 다음 스테이지로 이어짐 (PRD 2.2.2)
     Enemy.score = score
     score.chasing = lambda: any(t.state == 'flee' for t in Enemy.group if t.who == 'thief')
-    pedestals = [UIPedestal(x, y) for x, y in stage.build_pedestals()]
+    pedestals = [UIPedestal(x, y) for x, y in layout['pedestals']]
     game_world.add_objects(pedestals, 1)
     Body.pedestals = pedestals
     for ped in pedestals:
         pathfind.nav.block_rect(*ped.get_bb())
     pathfind.nav.prepare(exit_gate.x, exit_gate.y)     # 도둑이 맵 어디서든 출구로 달아날 길을 미리 깔아 둠
     Bullet.obstacles = pedestals
-    enemies = [Grunt(x, y) for x, y in stage.build_grunts()]
-    enemies += [Miner(x, y) for x, y in stage.build_miners()]
-    enemies += [Peddler(x, y) for x, y in stage.build_peddlers()]
+    enemies = [Grunt(x, y) for x, y in layout['grunts']]
+    enemies += [Miner(x, y) for x, y in layout['miners']]
+    enemies += [Peddler(x, y) for x, y in layout['peddlers']]
     Peddler.on_spray = on_fake_spray
     boss, boss_down_t = None, 0.0
     if is_boss:
-        boss = Boss(*stage.BOSS_START)
-        Boss.summon_spots = stage.SUMMON_SPOTS
+        boss = Boss(*layout['boss'])
+        Boss.summon_spots = layout['summon']
         Boss.on_summon = on_boss_summon
         Boss.on_phase = on_boss_phase
         Boss.on_steal = on_boss_steal
@@ -127,7 +128,7 @@ def init():
     Enemy.group = enemies
     Bullet.targets = ThrownUI.targets = enemies
     ThrownUI.on_shatter = on_thrown_shatter
-    player = Player(*stage.PLAYER_START)
+    player = Player(*layout['start'])
     game_world.add_object(player, 1)
     Enemy.target = player
     Explosion.targets_player = player
@@ -146,7 +147,7 @@ def init():
     Thief.on_steal = on_thief_steal
     Thief.on_escape = on_thief_escape
     Thief.leave_trail = lambda: 'minimap' not in hud.active_kinds()
-    thieves = ThiefDirector(player, stage.THIEF_SPAWNS)
+    thieves = ThiefDirector(player, layout['thieves'])
     if is_boss:
         thieves.timer = float('inf')       # 보스전에서는 도둑이 저절로 나오지 않고 두목이 부를 때만
     thieves.on_appear = on_thief_appear
@@ -157,7 +158,7 @@ def init():
     hud.enemies = Enemy.group
     hud.exit_gate = None if is_boss else exit_gate
     hud.boss = boss
-    hud.fake_exits = [(x, y) for x, y, _ in stage.EXIT_CANDIDATES if (x, y) != (exit_gate.x, exit_gate.y)]
+    hud.fake_exits = [(x, y) for x, y, _ in layout['exits'] if (x, y) != (exit_gate.x, exit_gate.y)]
     game_world.add_object(Ambient(stage), 1)
     game_world.add_object(hud, 2)
     if boss is not None:
@@ -257,16 +258,64 @@ def on_claim(item):
         hud.alert(f'{eul(item.name)} 손에 넣었다!', (150, 220, 255), 2.5)
 
 
+layout = {}          # 이번 스테이지의 실제 배치 (fit_layout 이 채움)
+
+
+def fit_layout():
+    """스테이지 배치를 지금 충돌 그림에 맞춤. 벽 안이거나 시작 지점에서 갈 수 없는 자리는
+    가장 가까운 갈 수 있는 곳으로 옮기고(옮긴 자리는 콘솔에 알림), 근처에 갈 곳이 없으면 뺌"""
+    nav = pathfind.nav
+    sx, sy = stage.PLAYER_START
+    start = nav.snap(sx, sy, {nav.nearest_open(*nav.to_cell(sx, sy), r=40)}) or (sx, sy)
+    reach = nav.reach(*start)
+
+    def free(x, y):                               # 사람 몸 크기가 그 자리에 들어가는지
+        return not Body.collision.blocks_walk(x - BODY_HALF_W, y, x + BODY_HALF_W, y + BODY_BOX_H)
+
+    def fit(name, pts):
+        out = []
+        for pt in pts:
+            x, y = pt[-2], pt[-1]
+            q = nav.snap(x, y, reach, free)
+            if q is None:
+                print(f'[배치] {stage.NAME}: {name} {int(x)},{int(y)} 근처에 갈 수 있는 곳이 없어 뺌')
+                continue
+            if q != (x, y):
+                print(f'[배치] {stage.NAME}: {name} {int(x)},{int(y)} → {int(q[0])},{int(q[1])} (벽 안이거나 갈 수 없는 곳)')
+            out.append(tuple(pt[:-2]) + q)
+        return out
+    layout.clear()
+    layout['start'] = start
+    layout['items'] = fit('UI', stage.build_items())
+    layout['pedestals'] = fit('거치대', stage.build_pedestals())
+    layout['grunts'] = fit('갱단원', stage.build_grunts())
+    layout['miners'] = fit('광부', stage.build_miners())
+    layout['peddlers'] = fit('약장수', stage.build_peddlers())
+    layout['thieves'] = fit('도둑 등장', stage.THIEF_SPAWNS)
+    layout['summon'] = fit('소환 자리', getattr(stage, 'SUMMON_SPOTS', []))
+    layout['boss'] = (fit('두목', [stage.BOSS_START]) or [stage.BOSS_START])[0] if hasattr(stage, 'BOSS_START') else None
+    exits = []
+    for x, y, name in stage.EXIT_CANDIDATES:
+        q = nav.snap(x, y, reach, free)
+        if q is None:
+            print(f'[배치] {stage.NAME}: 출구 {name} 에 갈 수 없어 뺌')
+            continue
+        if q != (x, y):
+            print(f'[배치] {stage.NAME}: 출구 {name} {int(x)},{int(y)} → {int(q[0])},{int(q[1])}')
+        exits.append((q[0], q[1], name))
+    layout['exits'] = exits or list(stage.EXIT_CANDIDATES)
+
+
 def pick_exit():
     """열릴 출구: 스테이지 1 은 한 곳 고정(규칙 학습용), 나머지는 무작위 (PRD 2.8.1).
     무작위일 때 시작 지점에서 걸어서 가장 가까운 후보는 빼서, 출구가 바로 옆에 열려 금방 끝나는 판이 없게 함"""
-    cands = stage.EXIT_CANDIDATES
+    cands = layout['exits']
     fixed = getattr(stage, 'EXIT_FIXED', None)
     if fixed is not None:
         return next(c for c in cands if c[2] == fixed)
     if len(cands) <= 2:
         return random.choice(cands)
-    sx, sy = stage.PLAYER_START
+    sx, sy = layout['start']
 
     def walk_len(c):
         path = pathfind.nav.find(sx, sy, c[0], c[1], limit=10 ** 6) or []

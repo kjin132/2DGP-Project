@@ -51,6 +51,44 @@ class NavGrid:
     def to_cell(self, x, y):
         return int(x // N), int(y // N)
 
+    def reach(self, x, y):
+        """(x, y) 에서 걸어서 갈 수 있는 모든 칸 (스테이지 시작 때 한 번)"""
+        s = self.nearest_open(*self.to_cell(x, y), r=40)
+        if s is None:
+            return set()
+        seen = {s}
+        stack = [s]
+        W = self.w
+        while stack:
+            cx, cy = stack.pop()
+            for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                if (nx, ny) not in seen and 0 <= nx < W and 0 <= ny < self.h and self.ok[ny * W + nx]:
+                    seen.add((nx, ny))
+                    stack.append((nx, ny))
+        return seen
+
+    def snap(self, x, y, reach, free=None):
+        """(x, y) 가 막혀 있거나 시작 지점에서 갈 수 없는 곳이면, 갈 수 있는 가장 가까운 칸 가운데로.
+        충돌 그림을 고쳐 배치 자리가 벽 안에 들어가도 게임이 멀쩡하게 (None: 근처에 갈 곳 없음)"""
+        c = self.to_cell(x, y)
+        if c in reach and (free is None or free(x, y)):
+            return x, y
+        for d in range(1, 60):
+            best = None
+            for dx in range(-d, d + 1):
+                for dy in range(-d, d + 1):
+                    if max(abs(dx), abs(dy)) != d:
+                        continue
+                    q = (c[0] + dx, c[1] + dy)
+                    if q in reach:
+                        dist = dx * dx + dy * dy
+                        if best is None or dist < best[0]:
+                            best = (dist, q)
+            if best:
+                q = best[1]
+                return q[0] * N + N / 2, q[1] * N + N / 2
+        return None
+
     def nearest_open(self, nx, ny, r=6):
         """막힌 칸이면 가까운 걸을 수 있는 칸으로"""
         if self.walkable(nx, ny):
