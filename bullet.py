@@ -6,6 +6,9 @@ import camera
 from config import BULLET_SPEED, BULLET_LIFE, BULLET_SIZE, BULLET_DAMAGE
 
 
+STEP = 8              # 한 번에 움직여 판정하는 최대 거리 (px)
+
+
 class Bullet:
     image = None
     collision = None    # 맵 충돌 격자
@@ -34,7 +37,15 @@ class Bullet:
         game_world.remove_object(self)
 
     def update(self):
+        """한 프레임 이동을 8px 이하 조각으로 나눠 판정 (프레임이 느려도 얇은 벽·적을 뚫고 지나가지 않게)"""
         dt = game_framework.frame_time
+        n = max(1, math.ceil(math.hypot(self.vx, self.vy) * dt / STEP))
+        for _ in range(n):
+            if self.step(dt / n):
+                return
+
+    def step(self, dt):
+        """조금 움직이고 판정. 사라졌으면 True"""
         self.x += self.vx * dt
         self.y += self.vy * dt
         self.life -= dt
@@ -42,12 +53,13 @@ class Bullet:
         hit_map = Bullet.collision and Bullet.collision.blocks_bullet(self.x, self.y - self.height)
         if self.life <= 0 or hit_map or any(o.blocks_point(self.x, self.y) for o in Bullet.obstacles):
             self.remove()
-            return
+            return True
         for e in Bullet.targets:
             if e.alive and e.hit_by_point(self.x, self.y):
                 e.take_hit(BULLET_DAMAGE)
                 self.remove()
-                return
+                return True
+        return False
 
     def draw(self):
         # 그림이 위(+90도)를 보고 있으므로 90도 빼서 날아가는 방향을 보게 함

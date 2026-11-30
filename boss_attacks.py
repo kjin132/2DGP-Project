@@ -34,6 +34,12 @@ class BossBullet:
 
     def update(self):
         dt = game_framework.frame_time
+        n = max(1, math.ceil(BOSS_BULLET_SPEED * dt / 8))         # 8px 씩 나눠 판정 (뚫고 지나가지 않게)
+        for _ in range(n):
+            if self.step(dt / n):
+                return
+
+    def step(self, dt):
         self.x += self.vx * dt
         self.y += self.vy * dt
         self.life -= dt
@@ -41,11 +47,13 @@ class BossBullet:
         if self.life <= 0 or (self.collision and self.collision.blocks_bullet(gx, gy)) or \
                 any(o.blocks_point(self.x, self.y) for o in self.obstacles):
             game_world.remove_object(self)
-            return
+            return True
         p = self.target
         if p is not None and p.hp > 0 and abs(p.x - gx) < 18 and -6 <= self.y - p.y <= 80:
             if p.take_hit(BOSS_BULLET_DAMAGE):
                 game_world.remove_object(self)
+                return True
+        return False
 
     def draw(self):
         sx, sy = camera.to_screen(self.x, self.y)

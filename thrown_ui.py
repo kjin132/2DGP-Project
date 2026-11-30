@@ -28,10 +28,16 @@ class ThrownUI:
 
     def update(self):
         dt = game_framework.frame_time
+        self.spin += 12 * dt
+        n = max(1, math.ceil(THROW_SPEED * dt / 8))               # 8px 씩 나눠 판정 (뚫고 지나가지 않게)
+        for _ in range(n):
+            if self.step(dt / n):
+                return
+
+    def step(self, dt):
         self.x += self.vx * dt
         self.y += self.vy * dt
         self.dist += THROW_SPEED * dt
-        self.spin += 12 * dt
         hit = None
         for e in ThrownUI.targets:
             if e.alive and e.hit_by_point(self.x, self.y + self.height):
@@ -43,6 +49,8 @@ class ThrownUI:
         wall = ThrownUI.collision is not None and ThrownUI.collision.blocks_bullet(self.x, self.y)
         if hit or wall or self.dist >= THROW_RANGE:
             self.shatter()
+            return True
+        return False
 
     def shatter(self):
         game_world.remove_object(self)

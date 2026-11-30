@@ -1,4 +1,5 @@
 """맵 위를 걸어 다니는 것(보안관, 적)이 함께 쓰는 이동·충돌 처리"""
+import math
 import camera
 from collision import overlaps
 
@@ -28,12 +29,15 @@ class Body:
         """x, y 를 따로 움직여 보고 막히면 그 축만 취소 (벽을 따라 미끄러지듯).
         실제로 움직였는지 돌려줌"""
         moved = False
-        if dx and not self.blocked(self.x + dx, self.y):
-            self.x += dx
-            moved = True
-        if dy and not self.blocked(self.x, self.y + dy):
-            self.y += dy
-            moved = True
+        n = max(1, math.ceil(max(abs(dx), abs(dy)) / 6))       # 6px 씩 나눠 (대시·느린 프레임에도 얇은 벽을 뚫지 않게)
+        sx, sy = dx / n, dy / n
+        for _ in range(n):
+            if sx and not self.blocked(self.x + sx, self.y):
+                self.x += sx
+                moved = True
+            if sy and not self.blocked(self.x, self.y + sy):
+                self.y += sy
+                moved = True
         return moved
 
     def clamp_to_map(self):
