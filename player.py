@@ -6,6 +6,7 @@ import fx
 import game_world
 import camera
 import sheriff_sprites
+import sheriff_aim
 import shadow
 from bullet import Bullet
 from thrown_ui import ThrownUI
@@ -15,15 +16,17 @@ from config import (CHAR_SCALE, PLAYER_SPEED, WALK_CADENCE, DASH_TIME, DASH_SPEE
                     WEIGHT_SPEED, EAT_AMOUNT, HURT_DROP_CHANCE)
 
 GUN_HEIGHT = 56        # 발에서 총구까지 높이 (화면 px)
-GUN_REACH = 38         # 몸 중심에서 총구까지 가로 거리
-# 위·아래로 쏠 때 총구 위치 (몸 중심 기준 가로, 발에서 높이) — 앞·뒤 사격 그림의 불꽃 자리
-GUN_FRONT = (-10, 58)
-GUN_BACK = (26, 61)
+# 사격: 몸은 마우스 쪽으로 32방향 중 가장 가까운 그림(턴테이블 영상에서 뽑음),
+# 불꽃·연기는 옆 사격 그림에서 떼어 낸 것을 총알이 나가는 각도로 돌려 총구에 그림
+SHOT_FX_FIRST = 9      # 옆 사격 그림에서 총구 불꽃이 처음 나오는 장면 (그 앞은 총을 드는 동작이라 건너뜀)
+SHOT_SPEED = 2.0       # 불꽃·연기 재생 배속
+SHOT_TIME = (sheriff_aim.FX_FRAMES - SHOT_FX_FIRST) / 24 / SHOT_SPEED   # 사격 동작 길이 (약 0.46초)
+RECOIL = 3.0           # 쏜 순간 몸이 뒤로 밀리는 거리 (화면 px, 금방 돌아옴)
 
 MOVE_KEYS = {SDLK_w: (0, 1), SDLK_s: (0, -1), SDLK_a: (-1, 0), SDLK_d: (1, 0)}
 
-# 제자리에서 하는 동작과 재생 배속. 이 동작들이 끝날 때까지는 걸을 수 없음 (모두 옆모습 그림)
-ACTIONS = {'pickup': 1.6, 'shoot': 2.0, 'eat': 2.4, 'throw': 2.2}
+# 제자리에서 하는 동작과 재생 배속. 이 동작들이 끝날 때까지는 걸을 수 없음 (사격은 따로, SHOT_TIME 동안)
+ACTIONS = {'pickup': 1.6, 'eat': 2.4, 'throw': 2.2}
 EAT_FRAME = 24         # 먹기: 손이 입에 닿는 장면 (이때 UI 가 사라지고 체력이 바뀜)
 DEATH_SPEED = 1.5      # 쓰러지는 동작 재생 배속 (약 1.8초)
 THROW_FRAME = 12       # 던지기: 팔을 앞으로 뻗어 손에서 놓는 장면 (이때 UI 가 날아감)
@@ -53,6 +56,8 @@ class Player(Body):
         self.hurt_t = 0.0                         # 0 보다 크면 맞은 직후 무적
         self.walk_t = 0.0                         # 걷기 동작이 돈 횟수 (움직인 거리에 비례)
         self.using = None                         # 먹거나 던지려고 손에 쥔 UI (동작 중간에 실제로 쓰임)
+        self.aim_dir = 0                          # 사격 때 몸 방향 (32방향 번호)
+        self.shot_angle = 0.0                     # 마지막 총알이 나간 각도 (라디안)
 
     # ---------- 입력 ----------
     def handle_event(self, e):
@@ -226,17 +231,20 @@ class Player(Body):
         if self.ammo <= 0:
             self.start_reload()
             return
-        # 마우스 방향으로 몸을 돌림: 위·아래 45도 안쪽이면 뒷모습·앞모습으로, 나머지는 옆모습으로 쏨
+        # 마우스 쪽으로 몸을 돌림 (32방향 중 가장 가까운 그림), 그 그림의 총구에서 총알이 나감
         dx, dy = self.aim_x - self.x, self.aim_y - (self.y + GUN_HEIGHT)
+        n = sheriff_aim.DIRS
+        self.aim_dir = round(math.atan2(dy, dx) / (2 * math.pi / n)) % n
+        mx, my = sheriff_aim.MUZZLE[self.aim_dir]
+        k = CHAR_SCALE * self.sprites['aim'].size
+        gx, gy = self.x + mx * k, self.y + my * k
+        angle = math.atan2(self.aim_y - gy, self.aim_x - gx)
+        self.shot_angle = angle
+        # 사격이 끝난 뒤 서 있을 방향 (대기·걷기 그림은 앞·뒤·옆 네 방향)
         if abs(dy) > abs(dx):
             self.facing = 'up' if dy > 0 else 'down'
-            ox, oy = GUN_BACK if dy > 0 else GUN_FRONT
-            gx, gy = self.x + ox, self.y + oy
         else:
             self.facing = 'right' if dx >= 0 else 'left'
-            gx = self.x + (GUN_REACH if dx >= 0 else -GUN_REACH)
-            gy = self.y + GUN_HEIGHT
-        angle = math.atan2(self.aim_y - gy, self.aim_x - gx)
         game_world.add_object(Bullet(gx, gy, angle), 1)
         self.ammo -= 1
         self.fire_cool = FIRE_INTERVAL
@@ -294,9 +302,7 @@ class Player(Body):
         return dx, dy
 
     def action_sheet(self):
-        """제자리 동작의 시트: 사격·던지기는 바라보는 쪽(앞·뒤·옆)에 따라 다르고, 나머지는 옆모습"""
-        if self.state == 'shoot' and self.facing in ('up', 'down'):
-            return self.sprites['shoot_back' if self.facing == 'up' else 'shoot_front']
+        """제자리 동작의 시트: 던지기는 바라보는 쪽(앞·뒤·옆)에 따라 다르고, 나머지는 옆모습 (사격은 draw_shot)"""
         if self.state == 'throw' and self.facing in THROW_VIEWS:
             return self.sprites[THROW_VIEWS[self.facing][0]]
         return self.sprites[self.state]
@@ -340,7 +346,11 @@ class Player(Body):
                 self.dash_cool = DASH_COOLDOWN
                 self.set_state('idle')
             return
-        if self.state in ACTIONS:                    # 줍기·사격·먹기·던지기 동안은 제자리
+        if self.state == 'shoot':                    # 사격 동작 동안은 제자리
+            if self.t < SHOT_TIME:
+                return
+            self.set_state('idle')
+        elif self.state in ACTIONS:                  # 줍기·먹기·던지기 동안은 제자리
             sheet, t = self.action_sheet(), self.t * self.action_speed()
             if self.using is not None:
                 if self.state == 'eat' and sheet.frame_at(t) >= EAT_FRAME:
@@ -391,7 +401,10 @@ class Player(Body):
             speed = sheet.duration / DASH_TIME          # 대시 한 번에 달리기 한 바퀴가 딱 돌도록
             sheet.draw(sheet.frame_at(self.t * speed), sx, sy, scale, flip)
             return
-        if self.state in ACTIONS:                    # 줍기·먹기는 옆모습, 사격·던지기는 앞·뒤·옆
+        if self.state == 'shoot':
+            self.draw_shot(sx, sy, scale)
+            return
+        if self.state in ACTIONS:                    # 줍기·먹기는 옆모습, 던지기는 앞·뒤·옆
             sheet = self.action_sheet()
             sheet.draw(sheet.frame_at(self.t * self.action_speed()), sx, sy, scale, self.facing == 'left')
             return
@@ -401,3 +414,25 @@ class Player(Body):
         else:
             frame = sheet.frame_at(self.t)
         sheet.draw(frame, sx, sy, scale, flip)
+
+    def draw_shot(self, sx, sy, scale):
+        """사격: 마우스 쪽을 향한 몸 + 총구에서 총알 방향으로 뿜는 불꽃·연기.
+        위(화면 안쪽)로 쏠 때는 총이 몸 너머에 있으므로 불꽃을 몸보다 먼저(뒤에) 그림"""
+        body, fx_sheet = self.sprites['aim'], self.sprites['shot_fx']
+        a = self.shot_angle
+        k = 1.0 - min(1.0, self.t / 0.08)                     # 반동: 쏜 순간 뒤로 밀렸다가 돌아옴
+        bx, by = sx - math.cos(a) * RECOIL * k * camera.Z, sy - math.sin(a) * RECOIL * k * camera.Z * 0.5
+        mx, my = sheriff_aim.MUZZLE[self.aim_dir]
+        fx_x, fx_y = bx + mx * scale * body.size, by + my * scale * body.size
+        i = min(fx_sheet.frames - 1, SHOT_FX_FIRST + int(self.t * SHOT_SPEED * 24))
+        left = math.cos(a) < 0                                # 왼쪽으로 쏠 때는 뒤집어서 연기가 위로 올라가게
+        rot = a - math.pi if left else a
+
+        def fx():
+            fx_sheet.draw(i, fx_x, fx_y, scale, left, rot)
+        behind = math.sin(a) > 0.35
+        if behind:
+            fx()
+        body.draw(self.aim_dir, bx, by, scale)
+        if not behind:
+            fx()
