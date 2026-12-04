@@ -22,6 +22,11 @@ SHOT_FX_FIRST = 9      # 옆 사격 그림에서 총구 불꽃이 처음 나오�
 SHOT_SPEED = 2.0       # 불꽃·연기 재생 배속
 SHOT_TIME = (sheriff_aim.FX_FRAMES - SHOT_FX_FIRST) / 24 / SHOT_SPEED   # 사격 동작 길이 (약 0.46초)
 RECOIL = 3.0           # 쏜 순간 몸이 뒤로 밀리는 거리 (화면 px, 금방 돌아옴)
+ARM_MAX = math.radians(70)   # 팔을 돌리는 한도 (그 밖은 이 각도까지만, 총알도 총신 방향 그대로)
+
+
+def _wrap(a):
+    return (a + math.pi) % (2 * math.pi) - math.pi
 
 MOVE_KEYS = {SDLK_w: (0, 1), SDLK_s: (0, -1), SDLK_a: (-1, 0), SDLK_d: (1, 0)}
 
@@ -58,6 +63,7 @@ class Player(Body):
         self.using = None                         # 먹거나 던지려고 손에 쥔 UI (동작 중간에 실제로 쓰임)
         self.aim_dir = 0                          # 사격 때 몸 방향 (32방향 번호)
         self.shot_angle = 0.0                     # 마지막 총알이 나간 각도 (라디안)
+        self.arm_turn = None                      # 사격 때 팔을 돌린 각도 (팔을 돌리지 않는 방향이면 None)
 
     # ---------- 입력 ----------
     def handle_event(self, e):
@@ -235,10 +241,27 @@ class Player(Body):
         dx, dy = self.aim_x - self.x, self.aim_y - (self.y + GUN_HEIGHT)
         n = sheriff_aim.DIRS
         self.aim_dir = round(math.atan2(dy, dx) / (2 * math.pi / n)) % n
-        mx, my = sheriff_aim.MUZZLE[self.aim_dir]
         k = CHAR_SCALE * self.sprites['aim'].size
-        gx, gy = self.x + mx * k, self.y + my * k
-        angle = math.atan2(self.aim_y - gy, self.aim_x - gx)
+        arm = sheriff_aim.ARM.get(self.aim_dir)
+        if arm:
+            # 옆을 향한 그림: 팔을 어깨 축으로 돌려 총신이 마우스를 향하게 하고, 총알은 총신 방향 그대로 나감
+            (px, py), beta, (mx, my) = arm
+            ax, ay = self.x + px * k, self.y + py * k
+            b0 = math.radians(beta)
+            turn = _wrap(math.atan2(self.aim_y - ay, self.aim_x - ax) - b0)
+            for _ in range(4):                    # 총구가 어깨선보다 위에 있어서, 총구에서 본 각도로 몇 번 다시 맞춤
+                gx, gy = self.muzzle_after(ax, ay, mx, my, turn, k)
+                turn = _wrap(math.atan2(self.aim_y - gy, self.aim_x - gx) - b0)
+            turn = max(-ARM_MAX, min(ARM_MAX, turn))
+            gx, gy = self.muzzle_after(ax, ay, mx, my, turn, k)
+            angle = b0 + turn
+            self.arm_turn = turn
+        else:
+            # 총이 화면 쪽·안쪽을 향한 그림(짧게 보임): 그 그림의 총구에서 마우스로
+            mx, my = sheriff_aim.MUZZLE[self.aim_dir]
+            gx, gy = self.x + mx * k, self.y + my * k
+            angle = math.atan2(self.aim_y - gy, self.aim_x - gx)
+            self.arm_turn = None
         self.shot_angle = angle
         # 사격이 끝난 뒤 서 있을 방향 (대기·걷기 그림은 앞·뒤·옆 네 방향)
         if abs(dy) > abs(dx):
@@ -251,6 +274,12 @@ class Player(Body):
         self.state, self.t = 'shoot', 0.0     # 쏘면 그 자리에 서서 사격 동작 (끝나야 다시 걸음)
         if self.ammo == 0:
             self.start_reload()
+
+    @staticmethod
+    def muzzle_after(ax, ay, mx, my, turn, k):
+        """어깨 (ax, ay) 를 축으로 팔을 turn 만큼 돌렸을 때 총구 위치 (mx, my 는 어깨 기준 그림 px)"""
+        c, s = math.cos(turn), math.sin(turn)
+        return ax + (mx * c - my * s) * k, ay + (mx * s + my * c) * k
 
     # ---------- 피격 ----------
     def take_hit(self, damage):
@@ -416,23 +445,32 @@ class Player(Body):
         sheet.draw(frame, sx, sy, scale, flip)
 
     def draw_shot(self, sx, sy, scale):
-        """사격: 마우스 쪽을 향한 몸 + 총구에서 총알 방향으로 뿜는 불꽃·연기.
-        위(화면 안쪽)로 쏠 때는 총이 몸 너머에 있으므로 불꽃을 몸보다 먼저(뒤에) 그림"""
+        """사격: 마우스 쪽을 향한 몸 (+ 옆을 향하면 총신이 총알 방향과 일치하게 돌린 팔) + 총구 불꽃·연기.
+        총이 몸에 가려지는 뒤쪽으로 쏠 때는 불꽃을 몸보다 먼저(뒤에) 그림"""
         body, fx_sheet = self.sprites['aim'], self.sprites['shot_fx']
         a = self.shot_angle
         k = 1.0 - min(1.0, self.t / 0.08)                     # 반동: 쏜 순간 뒤로 밀렸다가 돌아옴
         bx, by = sx - math.cos(a) * RECOIL * k * camera.Z, sy - math.sin(a) * RECOIL * k * camera.Z * 0.5
-        mx, my = sheriff_aim.MUZZLE[self.aim_dir]
-        fx_x, fx_y = bx + mx * scale * body.size, by + my * scale * body.size
+        sc = scale * body.size
+        arm = sheriff_aim.ARM.get(self.aim_dir) if self.arm_turn is not None else None
+        if arm:
+            (px, py), _, (mx, my) = arm
+            ax, ay = bx + px * sc, by + py * sc
+            fx_x, fx_y = self.muzzle_after(ax, ay, mx, my, self.arm_turn, sc)
+        else:
+            mx, my = sheriff_aim.MUZZLE[self.aim_dir]
+            fx_x, fx_y = bx + mx * sc, by + my * sc
         i = min(fx_sheet.frames - 1, SHOT_FX_FIRST + int(self.t * SHOT_SPEED * 24))
         left = math.cos(a) < 0                                # 왼쪽으로 쏠 때는 뒤집어서 연기가 위로 올라가게
         rot = a - math.pi if left else a
 
         def fx():
             fx_sheet.draw(i, fx_x, fx_y, scale, left, rot)
-        behind = math.sin(a) > 0.35
+        behind = arm is None and math.sin(a) > 0.35
         if behind:
             fx()
         body.draw(self.aim_dir, bx, by, scale)
+        if arm:
+            self.sprites['aim_arm'].draw(self.aim_dir, ax, ay, scale, False, self.arm_turn)
         if not behind:
             fx()

@@ -51,6 +51,9 @@ def load():
         # 사격 조준 32방향 몸 그림 (한 칸 = 한 방향)과 총구 불꽃·연기 (총구가 칸 가운데)
         # 영상 속 키(255px)가 대기·걷기(256~264px)보다 조금 작아 2% 키움
         _cache['aim'] = SpriteSheet('resources/sheriff/aim_turn.png', *aim.CELL, aim.COLS, aim.DIRS, aim.ANCHOR, loop=False, size=1.02)
+        # 옆을 향한 방향의 팔+총 (어깨가 칸 가운데). 쏠 때 총신이 마우스를 향하게 어깨를 축으로 돌려 그림
+        m = aim.ARM_CELL
+        _cache['aim_arm'] = SpriteSheet('resources/sheriff/aim_arm.png', m, m, aim.COLS, aim.DIRS, (m // 2, m // 2), loop=False, size=1.02)
         c = aim.FX_CELL
         _cache['shot_fx'] = SpriteSheet('resources/sheriff/shot_fx.png', c, c, aim.FX_COLS, aim.FX_FRAMES, (c // 2, c // 2), loop=False)
     return _cache
