@@ -1,6 +1,7 @@
 import math
 from pico2d import load_image
 import game_framework
+import sound
 import game_world
 import camera
 from config import BULLET_SPEED, BULLET_LIFE, BULLET_SIZE, BULLET_DAMAGE
@@ -52,10 +53,13 @@ class Bullet:
         # 맵은 총알의 바닥 위치(그림 위치에서 총구 높이만큼 아래)로 판정
         hit_map = Bullet.collision and Bullet.collision.blocks_bullet(self.x, self.y - self.height)
         if self.life <= 0 or hit_map or any(o.blocks_point(self.x, self.y) for o in Bullet.obstacles):
+            if self.life > 0:
+                sound.play_at('bullet_wall', self.x, self.y)     # 벽·거치대에 '탁'
             self.remove()
             return True
         for e in Bullet.targets:
             if e.alive and e.hit_by_point(self.x, self.y):
+                sound.play_at('bullet_flesh', self.x, self.y)
                 e.take_hit(BULLET_DAMAGE)
                 self.remove()
                 return True

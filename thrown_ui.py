@@ -1,6 +1,7 @@
 """Q 로 던진 UI: 마우스 쪽으로 날아가 적에게 맞으면 큰 피해. 맞든 안 맞든 부서져 사라짐 (PRD 2.1, 3.4)"""
 import math
 import game_framework
+import sound
 import fx
 import game_world
 import camera
@@ -44,6 +45,7 @@ class ThrownUI:
                 hit = e
                 break
         if hit:
+            sound.play_at('bullet_flesh', self.x, self.y, 1.3)
             hit.take_hit(THROW_DAMAGE)
             fx.shake(7, 0.3)                          # 던진 UI 가 적에게 '쾅'
         wall = ThrownUI.collision is not None and ThrownUI.collision.blocks_bullet(self.x, self.y)
@@ -53,6 +55,7 @@ class ThrownUI:
         return False
 
     def shatter(self):
+        sound.play_at('shatter', self.x, self.y)
         game_world.remove_object(self)
         game_world.add_object(Shards(self.item.image, self.x, self.y, self.height), 1)
         if ThrownUI.on_shatter:
