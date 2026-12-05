@@ -4,6 +4,7 @@ from pico2d import *
 import game_framework
 import play_mode
 import rank_mode
+import sound
 from text_util import center, text_width
 from config import SCREEN_W, SCREEN_H
 
@@ -26,6 +27,7 @@ def init():
     font = load_font('resources/font/Galmuri11.ttf', MENU_SIZE)
     small = load_font('resources/font/Galmuri11.ttf', 20)
     t = 0.0
+    sound.music('title')
     show_cursor()
 
 
@@ -61,6 +63,7 @@ def hit(mx, my):
 
 
 def choose(i):
+    sound.play('menu_ok')
     if i == 0:
         start_game()
     elif i == 1:
@@ -75,6 +78,7 @@ def start_game():
 
 def handle_events():
     global sel, mouse
+    before = sel
     for e in get_events():
         if e.type == SDL_QUIT:
             game_framework.quit()
@@ -96,6 +100,8 @@ def handle_events():
             i = hit(e.x, SCREEN_H - 1 - e.y)
             if i is not None:
                 choose(i)
+    if sel != before:
+        sound.play('menu_move')
 
 
 def update():

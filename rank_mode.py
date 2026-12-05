@@ -1,6 +1,7 @@
 """순위표 화면: 상위 10개 기록 (타이틀 메뉴나 결과 화면에서 열림, PRD 2.9)"""
 from pico2d import *
 import game_framework
+import sound
 import ranking
 from text_util import center, outlined
 from config import SCREEN_W, SCREEN_H
@@ -46,8 +47,10 @@ def handle_events():
         if e.type == SDL_QUIT:
             game_framework.quit()
         elif e.type == SDL_KEYDOWN and e.key in (SDLK_ESCAPE, SDLK_RETURN, SDLK_SPACE, SDLK_TAB, SDLK_KP_ENTER):
+            sound.play('menu_ok')
             game_framework.pop_mode()
         elif e.type == SDL_MOUSEBUTTONDOWN:
+            sound.play('menu_ok')
             game_framework.pop_mode()
 
 

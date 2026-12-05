@@ -5,6 +5,7 @@ import math
 import random
 import play_mode
 import rank_mode
+import sound
 from text_util import center
 from config import SCREEN_W, SCREEN_H
 
@@ -25,6 +26,8 @@ def init():
     dim = load_image('resources/ui/dim.png')
     spark = load_image('resources/effect/spark.png')
     sparkles.clear()
+    if info.get('place'):
+        sound.play('record')                 # 순위표에 이름이 올라감
     show_cursor()
 
 
@@ -37,12 +40,15 @@ def handle_events():
         if e.type == SDL_QUIT:
             game_framework.quit()
         elif e.type == SDL_KEYDOWN and e.key == SDLK_ESCAPE and shown() >= 1:
+            sound.play('menu_ok')
             game_framework.pop_mode()
             play_mode.to_title()                      # 타이틀로
         elif e.type == SDL_KEYDOWN and e.key == SDLK_TAB and shown() >= 1 and info.get('over'):
+            sound.play('menu_ok')
             rank_mode.highlight, rank_mode.over_game = info.get('record'), True
             game_framework.push_mode(rank_mode)       # 순위표 (방금 기록 강조)
         elif e.type == SDL_KEYDOWN and e.key in (SDLK_RETURN, SDLK_r, SDLK_KP_ENTER) and shown() >= 1:
+            sound.play('menu_ok')
             game_framework.pop_mode()                 # 결과 화면 닫고
             if info.get('next'):
                 play_mode.next_stage()                # 클리어: 다음 스테이지 (점수는 이어서)

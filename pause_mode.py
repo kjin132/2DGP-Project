@@ -2,6 +2,7 @@
 from pico2d import *
 import game_framework
 import play_mode
+import sound
 from show import font
 from text_util import center, text_width
 from config import SCREEN_W, SCREEN_H
@@ -20,6 +21,7 @@ def init():
     global dim, sel, t
     dim = load_image('resources/ui/dim.png')
     sel, t = 0, 0.0
+    sound.pause_all(True)
     show_cursor()
 
 
@@ -47,6 +49,8 @@ def hit(mx, my):
 
 
 def choose(i):
+    sound.pause_all(False)
+    sound.play('menu_ok' if i else 'pause')
     game_framework.pop_mode()               # 일시 정지 화면을 닫고
     if i == 1:
         play_mode.new_game()                # 스테이지 1 부터 0점으로 (이번 판 기록은 남기지 않음)
@@ -57,6 +61,7 @@ def choose(i):
 
 def handle_events():
     global sel
+    before = sel
     for e in get_events():
         if e.type == SDL_QUIT:
             game_framework.quit()
@@ -77,6 +82,8 @@ def handle_events():
             i = hit(e.x, SCREEN_H - 1 - e.y)
             if i is not None:
                 choose(i)
+    if sel != before:
+        sound.play('menu_move')
 
 
 def update():
