@@ -24,6 +24,7 @@ from boss_attacks import BossBullet, EnergyBall, BlastExplosion
 from enemy import Enemy
 import pathfind
 import sound
+import window_bar
 import random
 from exit_gate import ExitGate
 from effects import Shards
@@ -59,10 +60,7 @@ def handle_events():
         if event.type == SDL_QUIT:
             game_framework.quit()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE:
-            import pause_mode
-            sound.play('pause')
-            player.held = set()                                 # 누르고 있던 이동 키는 놓은 것으로 (멈춘 동안 떼면 놓침)
-            game_framework.push_mode(pause_mode)                # 일시 정지: 시간이 멈추고 이어서·다시·나가기 중 고름
+            open_pause()
         elif event.type == SDL_KEYDOWN and event.key in STAGE_KEYS and STAGE_KEYS[event.key] < len(stages.STAGES):
             go_stage(STAGE_KEYS[event.key])                     # 테스트용: F1~F4 로 그 스테이지를 바로 시작 (F4 보스)
         elif event.type == SDL_MOUSEMOTION:
@@ -74,6 +72,14 @@ def handle_events():
             player.fire()
         else:
             player.handle_event(event)
+
+
+def open_pause():
+    """일시 정지: 시간이 멈추고 이어서·다시·나가기 중 고름 (ESC, 창 최소화)"""
+    import pause_mode
+    sound.play('pause')
+    player.held = set()                                 # 누르고 있던 이동 키는 놓은 것으로 (멈춘 동안 떼면 놓침)
+    game_framework.push_mode(pause_mode)
 
 
 def init():
@@ -410,17 +416,30 @@ def update_world():
 def read_mouse(ex=None, ey=None):
     """마우스 위치를 게임 화면 좌표로 (아래가 0).
     이벤트 좌표가 없으면 지금 위치를 바로 읽음 (움직임 이벤트를 기다리지 않아 조준선이 늦게 따라오지 않음).
-    창 크기와 실제 그려지는 화소 크기가 다르면(윈도우 화면 배율) 그 비율로 맞춰 그림과 같은 좌표로 바꿈"""
+    창 버튼이 켜져 있으면(window_bar) 게임 화면이 창 크기에 맞춰 늘어나 그려지므로: 이벤트 좌표는 SDL 이 이미
+    게임 화면 좌표로 바꿔 주고, 지금 위치는 창 좌표라 게임 화면 좌표로 바꿈 (창 확대·윈도우 화면 배율 모두).
+    그렇지 않으면 창 크기와 실제 그려지는 화소 크기의 비율(윈도우 화면 배율)로 맞춤"""
     global mouse_screen
     import ctypes
-    from sdl2 import SDL_GetMouseState, SDL_GetMouseFocus, SDL_GetWindowSize, SDL_GetRendererOutputSize
+    from sdl2 import (SDL_GetMouseState, SDL_GetMouseFocus, SDL_GetWindowSize, SDL_GetRendererOutputSize,
+                      SDL_RenderGetLogicalSize, SDL_RenderWindowToLogical)
     from pico2d import pico2d as _p
+    lw, lh = ctypes.c_int(), ctypes.c_int()
+    SDL_RenderGetLogicalSize(_p.renderer, ctypes.byref(lw), ctypes.byref(lh))
+    scaled = lw.value > 0
     if ex is None:
         if not SDL_GetMouseFocus():                 # 마우스가 창 밖이면 마지막 위치 그대로
             return
         x, y = ctypes.c_int(), ctypes.c_int()
         SDL_GetMouseState(ctypes.byref(x), ctypes.byref(y))
         ex, ey = x.value, y.value
+        if scaled:
+            fx_, fy_ = ctypes.c_float(), ctypes.c_float()
+            SDL_RenderWindowToLogical(_p.renderer, ex, ey, ctypes.byref(fx_), ctypes.byref(fy_))
+            ex, ey = fx_.value, fy_.value
+    if scaled:
+        mouse_screen = (ex, SCREEN_H - 1 - ey)
+        return
     ww, wh = ctypes.c_int(), ctypes.c_int()
     rw, rh = ctypes.c_int(), ctypes.c_int()
     SDL_GetWindowSize(_p.window, ctypes.byref(ww), ctypes.byref(wh))
@@ -429,7 +448,6 @@ def read_mouse(ex=None, ey=None):
     sy = rh.value / wh.value if wh.value and rh.value else 1.0
     h = rh.value or SCREEN_H
     mouse_screen = (ex * sx, h - 1 - ey * sy)
-
 
 def update():
     global boss_down_t
@@ -441,7 +459,10 @@ def update():
     read_mouse()
     player.set_aim(*camera.to_world(*mouse_screen))
     hud.mouse = mouse_screen   # 카메라가 움직여도 조준점이 마우스를 따라가게
-    hide_cursor()              # 다른 창을 다녀와도 윈도우 커서가 다시 보이지 않게 (조준선이 커서 역할)
+    if window_bar.hovering():  # 창 버튼 위에서는 윈도우 커서로
+        show_cursor()
+    else:
+        hide_cursor()          # 다른 창을 다녀와도 윈도우 커서가 다시 보이지 않게 (조준선이 커서 역할)
     if player.hp <= 0:
         end_stage('gameover', ['보안관이 쓰러졌다'])
     elif boss is not None:
