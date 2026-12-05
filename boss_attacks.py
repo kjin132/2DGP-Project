@@ -5,6 +5,7 @@ import fx
 import game_world
 import camera
 import shadow
+import sound
 import enemy_sprites
 from pico2d import load_image
 from config import (BOSS_BULLET_SPEED, BOSS_BULLET_DAMAGE, BOSS_BLAST_SPEED, BOSS_BLAST_DAMAGE,
@@ -46,6 +47,8 @@ class BossBullet:
         gx, gy = self.x, self.y - self.height                     # 바닥 위치
         if self.life <= 0 or (self.collision and self.collision.blocks_bullet(gx, gy)) or \
                 any(o.blocks_point(self.x, self.y) for o in self.obstacles):
+            if self.life > 0:
+                sound.play_at('bullet_wall', self.x, self.y)
             game_world.remove_object(self)
             return True
         p = self.target
@@ -123,6 +126,7 @@ class BlastExplosion:
         self.x, self.y = x, y
         self.t = 0.0
         fx.shake_at(x, y, 13, 0.7, 1000)
+        sound.play_at('blast', x, y)
         p = self.target
         if p is not None and math.hypot(p.x - x, (p.y - y) * 1.3) < BOSS_BLAST_RADIUS:
             p.take_hit(BOSS_BLAST_DAMAGE)

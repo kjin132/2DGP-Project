@@ -18,6 +18,7 @@ import game_world
 import camera
 import fx
 import shadow
+import sound
 from pico2d import load_image
 from body import Body
 from bullet import Bullet
@@ -55,6 +56,9 @@ class Boss(Enemy):
     on_drop_stolen = None      # 빼앗은 UI 를 떨어뜨렸을 때 (UI)
     show_phase = staticmethod(lambda: False)   # 보스 페이즈 표시기가 켜져 있는지, play_mode 가 채워 줌
     aim_mark = None
+    DEATH_SOUND = 'boss_death'
+    STEP_GAP = 0.42            # 덩치가 커서 발걸음이 느림
+    charge_ch = -1             # 기 모으는 소리가 나는 채널
 
     def __init__(self, x, y):
         super().__init__(x, y)
@@ -285,6 +289,7 @@ class Boss(Enemy):
         self.dodge_v = (nx * PLAYER_SPEED * 2.6, ny * PLAYER_SPEED * 2.6)
         self.cool['dodge'] = 2.4 if self.phase < 3 else 1.6
         self.set_state('dodge')
+        sound.play_at('boss_dodge', self.x, self.y)
 
     def dodge(self, dt):
         self.moving = self.try_move(self.dodge_v[0] * dt, self.dodge_v[1] * dt)
@@ -338,6 +343,7 @@ class Boss(Enemy):
             self.pull_target = self.best_steal()
             self.pulled = False
             self.set_state('magic')
+            sound.play_at('magic', self.x, self.y)
         elif action == 'whistle':
             self.summoned = False
             self.set_state('whistle')
@@ -346,6 +352,7 @@ class Boss(Enemy):
             self.aim_locked = False
             self.charge_left = 1.6 if self.hp > self.max_hp * 0.15 else 1.1    # 막바지엔 더 빨리
             self.set_state('charge_start')
+            self.charge_ch = sound.play_at('charge', self.x, self.y)       # 기 모으는 소리 (쏘는 순간 끊음)
 
     def anim_frame(self, name):
         return self.sprites[name].frame_at(self.t * ACTION_SPEED[name])
@@ -368,6 +375,7 @@ class Boss(Enemy):
             spread = random.uniform(-0.04, 0.04)
             angle = math.atan2(ty + 45 - gy, tx - gx) + spread
             game_world.add_object(BossBullet(gx, gy, angle, MUZZLE[1]), 1)
+            sound.play_at('boss_shot', gx, gy)
             self.shots += 1
         if self.anim_done('shoot'):
             self.cool['shoot'] = random.uniform(1.4, 2.0) if self.phase < 3 else random.uniform(0.9, 1.3)
@@ -405,6 +413,7 @@ class Boss(Enemy):
     def do_whistle(self):
         if not self.summoned and self.anim_frame('whistle') >= WHISTLE_FRAME:
             self.summoned = True
+            sound.play_at('whistle', self.x, self.y)
             tg = self.target
             spots = sorted(self.summon_spots, key=lambda s: -math.hypot(s[0] - tg.x, s[1] - tg.y))
             spots = spots[:5]
@@ -451,6 +460,8 @@ class Boss(Enemy):
                 angle = math.atan2(ay - self.y, ax - hx)
                 game_world.add_object(EnergyBall(hx, self.y, HAND[1], angle), 1)
                 fx.shake(10, 0.45)
+                sound.stop(self.charge_ch, 'charge')
+                sound.play_at('blast_fire', hx, self.y)
             if self.anim_done('energy_blast'):
                 self.set_state('charge_end')
             return
