@@ -469,8 +469,11 @@ class Player(Body):
         behind = arm is None and math.sin(a) > 0.35
         if behind:
             fx()
+        arm_back = arm and self.aim_dir in sheriff_aim.ARM_BEHIND   # 손이 몸 너머에 있는 방향은 팔을 몸 뒤에
+        if arm_back:
+            self.sprites['aim_arm'].draw(self.aim_dir, ax, ay, scale, False, self.arm_turn)
         body.draw(self.aim_dir, bx, by, scale)
-        if arm:
+        if arm and not arm_back:
             self.sprites['aim_arm'].draw(self.aim_dir, ax, ay, scale, False, self.arm_turn)
         if not behind:
             fx()
