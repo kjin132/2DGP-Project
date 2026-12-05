@@ -6,6 +6,7 @@ from ui_item import UIItem
 from body import Body
 from grunt import Grunt
 from dynamite import Dynamite
+import sound
 from config import MINER_THROW_RANGE, MINER_AWARE_DIST, MINER_THROW_COOL, MINER_RELEASE_FRAME
 from config import VIEW_DIST, NOTICE_DIST
 
@@ -76,6 +77,7 @@ class Miner(Grunt):
             self.released = True
             side = 1 if self.facing == 'right' else -1
             game_world.add_object(Dynamite(self.x + 22 * side, self.y, 82, *self.aim), 1)
+            sound.play_at('dyn_throw', self.x, self.y)
         if sheet.finished(self.t * self.THROW_SPEED):
             self.throw_cool = MINER_THROW_COOL
             self.set_state('wander')

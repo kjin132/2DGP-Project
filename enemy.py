@@ -8,6 +8,7 @@ import camera
 import shadow
 import enemy_sprites
 import pathfind
+import sound
 from pico2d import load_image
 from body import Body
 from config import CHAR_SCALE, PLAYER_SPEED, ENEMY_SPEED_MUL, VIEW_ANGLE, HIT_SLOW_MUL, HIT_SLOW_TIME
@@ -28,6 +29,9 @@ class Enemy(Body):
     show_alarm = staticmethod(lambda: False)  # 적 경보등 UI 가 켜져 있는지, play_mode 가 채워 줌
     hp_frame = hp_fill = alarm = None
     winding_up = False      # 공격을 준비하는 중인지 (갱단원이 정함)
+    DEATH_SOUND = 'enemy_death'
+    STEP_GAP = 0.3          # 걸을 때 발소리 간격 (초)
+    step_t = 0.0
 
     def __init__(self, x, y):
         self.x, self.y = x, y
@@ -137,6 +141,7 @@ class Enemy(Body):
         if self.hp <= 0:
             self.die()
             return
+        sound.play_at('enemy_hurt', self.x, self.y)
         self.slow_t = HIT_SLOW_TIME           # 맞으면 1.5초 동안 절반 속도 (PRD 2.5)
         self.flash_t = 0.12
 
@@ -167,6 +172,7 @@ class Enemy(Body):
             Enemy.score.kill(self.points, self.x, self.y)
         self.hp = 0
         self.set_state('dead')
+        sound.play_at(self.DEATH_SOUND, self.x, self.y)
         self.moving = False
         self.path = []
         if self in Enemy.group:
@@ -188,6 +194,13 @@ class Enemy(Body):
                 game_world.remove_object(self)
             return
         self.think(dt)
+        if self.moving:                            # 걸을 때 모래 밟는 소리 (화면에서 멀면 안 들림)
+            self.step_t -= dt
+            if self.step_t <= 0:
+                self.step_t = self.STEP_GAP
+                sound.play_at('enemy_step', self.x, self.y)
+        else:
+            self.step_t = 0.0
 
     def think(self, dt):
         """적마다 하는 행동 (하위 클래스에서 정함)"""

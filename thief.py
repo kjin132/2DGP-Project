@@ -6,6 +6,7 @@ import game_world
 from effects import TrailSpark
 from body import Body
 from enemy import Enemy
+import sound
 from config import THIEF_STEAL_SPEED, THIEF_FLEE_MUL
 
 STEAL_RANGE = 34
@@ -88,6 +89,7 @@ class Thief(Enemy):
             self.set_state('approach')
             return
         self.carry(item)
+        sound.play_at('steal', self.x, self.y)
         if Thief.on_steal:
             Thief.on_steal(self, item)
         self.set_state('flee')

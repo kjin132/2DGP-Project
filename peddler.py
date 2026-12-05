@@ -3,6 +3,7 @@ import math
 import random
 from ui_item import UIItem
 from grunt import Grunt
+import sound
 
 
 class Peddler(Grunt):
@@ -50,6 +51,7 @@ class Peddler(Grunt):
             x, y = self.x + 48 * side, self.y - 6
             if self.blocked(x, y):
                 x, y = self.x, self.y - 6
+            sound.play_at('spray', self.x, self.y)
             if Peddler.on_spray:
                 Peddler.on_spray(random.choice(self.FAKE_KINDS), x, y)
         if sheet.finished(self.t * self.SPRAY_SPEED):

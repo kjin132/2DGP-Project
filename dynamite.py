@@ -5,6 +5,7 @@ import fx
 import game_world
 import camera
 import shadow
+import sound
 from pico2d import load_image
 from sprite import SpriteSheet
 from config import DYNAMITE_FUSE, DYNAMITE_RADIUS, DYNAMITE_UI_DAMAGE, DYNAMITE_DAMAGE
@@ -27,6 +28,7 @@ class Dynamite:
         self.flight = 0.5 + d / 900            # 멀수록 오래 날아감
         self.t = 0.0
         self.spin = 1 if tx >= x else -1
+        self.thudded = False                   # 땅에 떨어지는 소리를 냈는지
 
     @property
     def sort_y(self):
@@ -42,6 +44,10 @@ class Dynamite:
         self.x = self.sx + (self.tx - self.sx) * u
         self.y = self.sy + (self.ty - self.sy) * u
         self.z = self.z0 * (1 - u) + 4 * self.PEAK * u * (1 - u)
+        if self.landed and not self.thudded:   # 떨어져 '툭' 하고 심지가 '치익' 탐
+            self.thudded = True
+            sound.play_at('dyn_land', self.x, self.y)
+            sound.play_at('fuse', self.x, self.y)
         if self.t >= self.flight + DYNAMITE_FUSE:
             game_world.remove_object(self)
             game_world.add_object(Explosion(self.x, self.y), 1)
@@ -78,6 +84,7 @@ class Explosion:
         self.x, self.y = x, y
         self.t = 0.0
         fx.shake_at(x, y, 9, 0.45)
+        sound.play_at('explosion', x, y)
         self.blast()
 
     def blast(self):

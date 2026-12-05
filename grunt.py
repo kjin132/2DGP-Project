@@ -6,6 +6,7 @@ from body import Body
 from config import GRUNT_DAMAGE, GRUNT_REACH, GRUNT_ATTACK_SPEED, GRUNT_HIT_FRAME, GRUNT_ATTACK_COOL
 from config import VIEW_DIST, NOTICE_DIST
 from enemy import Enemy
+import sound
 
 
 class Grunt(Enemy):
@@ -158,6 +159,7 @@ class Grunt(Enemy):
         frame = sheet.frame_at(self.t * GRUNT_ATTACK_SPEED)
         if not self.hit_done and frame >= GRUNT_HIT_FRAME:
             self.hit_done = True
+            sound.play_at('slash', self.x, self.y)
             if self.in_reach():
                 self.target.take_hit(GRUNT_DAMAGE)
         if sheet.finished(self.t * GRUNT_ATTACK_SPEED):
