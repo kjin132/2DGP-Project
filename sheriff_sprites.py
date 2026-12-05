@@ -54,6 +54,8 @@ def load():
         # 옆을 향한 방향의 팔+총 (어깨가 칸 가운데). 쏠 때 총신이 마우스를 향하게 어깨를 축으로 돌려 그림
         m = aim.ARM_CELL
         _cache['aim_arm'] = SpriteSheet('resources/sheriff/aim_arm.png', m, m, aim.COLS, aim.DIRS, (m // 2, m // 2), loop=False, size=1.02)
+        k = aim.CAP_CELL
+        _cache['aim_cap'] = SpriteSheet('resources/sheriff/aim_cap.png', k, k, aim.COLS, aim.DIRS, (k // 2, k // 2), loop=False, size=1.02)
         c = aim.FX_CELL
         _cache['shot_fx'] = SpriteSheet('resources/sheriff/shot_fx.png', c, c, aim.FX_COLS, aim.FX_FRAMES, (c // 2, c // 2), loop=False)
     return _cache

@@ -475,5 +475,6 @@ class Player(Body):
         body.draw(self.aim_dir, bx, by, scale)
         if arm and not arm_back:
             self.sprites['aim_arm'].draw(self.aim_dir, ax, ay, scale, False, self.arm_turn)
+            self.sprites['aim_cap'].draw(self.aim_dir, ax, ay, scale)   # 둥근 어깨는 돌리지 않고 덮음 → 팔이 어깨에서 나오는 것처럼
         if not behind:
             fx()
