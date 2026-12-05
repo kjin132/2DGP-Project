@@ -23,6 +23,7 @@ from ambient import Ambient
 from boss_attacks import BossBullet, EnergyBall, BlastExplosion
 from enemy import Enemy
 import pathfind
+import sound
 import random
 from exit_gate import ExitGate
 from effects import Shards
@@ -50,6 +51,7 @@ carry = None              # 앞 스테이지에서 이어받는 점수 기록 (�
 stage = None
 boss = None               # 보스 스테이지의 두목 (다른 스테이지는 None)
 boss_down_t = 0.0         # 두목이 쓰러진 뒤 흐른 시간
+wind_ch = -1              # 맵에 깔리는 바람 소리 채널
 
 
 def handle_events():
@@ -58,6 +60,7 @@ def handle_events():
             game_framework.quit()
         elif event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE:
             import pause_mode
+            sound.play('pause')
             player.held = set()                                 # 누르고 있던 이동 키는 놓은 것으로 (멈춘 동안 떼면 놓침)
             game_framework.push_mode(pause_mode)                # 일시 정지: 시간이 멈추고 이어서·다시·나가기 중 고름
         elif event.type == SDL_KEYDOWN and event.key in STAGE_KEYS and STAGE_KEYS[event.key] < len(stages.STAGES):
@@ -163,6 +166,9 @@ def init():
     game_world.add_object(hud, 2)
     if boss is not None:
         hud.alert('결투 시작!', (255, 90, 70), 2.5)
+    global wind_ch
+    sound.music('boss' if is_boss else 'stage')
+    wind_ch = sound.loop('wind')                  # 사막 바람 (음악 밑에 작게 계속)
     hide_cursor()      # 마우스 커서 대신 조준선 UI 가 있어야 조준점이 보임
 
 
@@ -183,6 +189,7 @@ def on_enemy_ui_drop(kind, x, y):
             break
     items.append(item)
     game_world.add_object(item, 1)
+    sound.play_at('coin', x, y)
     hud.alert(f'{item.name} 떨어짐!', (150, 220, 255), 2.5)
 
 
@@ -201,6 +208,7 @@ def on_ui_broken(item):
             e.carried = None
             x, y, h = e.x, e.y, 120
     game_world.add_object(Shards(item.image, x, y, h), 1)
+    sound.play_at('broken', x, y)
     if not item.is_fake:
         hud.alert(f'{item.name} 파괴!', (255, 110, 90), 2.5)
 
@@ -216,6 +224,7 @@ def on_fake_spray(kind, x, y):
 def on_thrown_shatter(item, x, y):
     """던진 UI 가 부서짐: 가짜였으면 +200 (PRD 2.5 가짜 UI 파괴)"""
     if item.is_fake:
+        sound.play('coin')
         gained = score.add(200)
         score.popup(x, y, f'가짜 +{gained}' if gained else '가짜!', (200, 140, 255))
         hud.alert('가짜 UI 를 부쉈다!', (200, 140, 255), 2.0)
@@ -236,6 +245,7 @@ def on_recover(item):
     fast = score.clock - item.stolen_at <= 5.0
     by_trail = not item.seen_on_map          # 미니맵 없이 빛 흔적만 따라가 되찾음
     item.stolen_at = None
+    sound.play('coin')
     score.recovered += 1
     base = 300 + (200 if fast else 0) + (300 if by_trail else 0)
     gained = score.add(base)
@@ -252,6 +262,7 @@ def on_recover(item):
 def on_claim(item):
     """적 UI 를 처음 손에 넣으면 +500 (PRD 2.9 적 UI 획득)"""
     if item.is_enemy_ui:
+        sound.play('coin')
         gained = score.add(500)
         if gained:
             score.popup(player.x, player.y + 20, f'+{gained}', (150, 220, 255))
@@ -344,6 +355,7 @@ def on_boss_summon(kind, x, y):
 
 def on_boss_phase(phase):
     text = {2: '두목이 휘파람을 분다! (페이즈 2: 부하 소환)', 3: '두목이 기를 모은다! (페이즈 3: 붉은 에너지탄)'}[phase]
+    sound.play('boss_roar')
     hud.alert(text, (255, 110, 80), 3.5)
 
 
@@ -353,6 +365,7 @@ def on_boss_steal(item):
 
 
 def on_boss_drop(item):
+    sound.play_at('coin', item.x, item.y)
     hud.alert(f'{item.name} 떨어짐! 주워라!', (140, 255, 160), 2.5)
 
 
@@ -371,11 +384,14 @@ def on_thief_steal(thief, item):
 def on_thief_escape(thief, item):
     """도둑이 UI 를 들고 나가면 그 UI 는 이 스테이지에서 잃고 500점 깎임 (점수판이 없어도)"""
     score.penalty(500)
+    sound.play('escape')
     name = item.name if item else 'UI'
     hud.alert(f'도둑이 {eul(name)} 가지고 달아났다!  -500', (255, 120, 90), 3.5)
 
 
 def finish():
+    sound.stop(wind_ch, 'wind')
+    sound.stop_all()
     game_world.clear()
     Bullet.live.clear()
 
@@ -517,6 +533,7 @@ def end_stage(kind, lines):
         place, rows = ranking.add(score.value, grade, score.max_combo)
         info.update(grade=grade, place=place, record=rows[place - 1]['id'] if place else None)
     result_mode.info = info
+    sound.music('clear' if kind == 'clear' else 'gameover', repeat=False)
     game_framework.push_mode(result_mode)
 
 
