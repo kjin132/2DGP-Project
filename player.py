@@ -8,6 +8,7 @@ import camera
 import sheriff_sprites
 import sheriff_aim
 import shadow
+import sound
 from bullet import Bullet
 from thrown_ui import ThrownUI
 from body import Body
@@ -34,6 +35,7 @@ MOVE_KEYS = {SDLK_w: (0, 1), SDLK_s: (0, -1), SDLK_a: (-1, 0), SDLK_d: (1, 0)}
 ACTIONS = {'pickup': 1.6, 'eat': 2.4, 'throw': 2.2}
 EAT_FRAME = 24         # 먹기: 손이 입에 닿는 장면 (이때 UI 가 사라지고 체력이 바뀜)
 DEATH_SPEED = 1.5      # 쓰러지는 동작 재생 배속 (약 1.8초)
+FALL_FRAME = 33        # 쓰러지는 동작에서 몸이 땅에 부딪혀 흙먼지가 이는 장면 ('쿵' 소리)
 THROW_FRAME = 12       # 던지기: 팔을 앞으로 뻗어 손에서 놓는 장면 (이때 UI 가 날아감)
 # 앞·뒤 던지기 시트: (재생 배속, 손에서 놓는 장면, 뻗은 손의 가로 위치)
 # 두 시트 모두 22번 장면에서 팔을 뻗음. 뒤 던지기는 82장으로 길어서 더 빠르게 재생해 길이를 맞춤
@@ -64,6 +66,7 @@ class Player(Body):
         self.aim_dir = 0                          # 사격 때 몸 방향 (32방향 번호)
         self.shot_angle = 0.0                     # 마지막 총알이 나간 각도 (라디안)
         self.arm_turn = None                      # 사격 때 팔을 돌린 각도 (팔을 돌리지 않는 방향이면 None)
+        self.fell = False                         # 쓰러질 때 땅에 닿는 '쿵' 소리를 냈는지
 
     # ---------- 입력 ----------
     def handle_event(self, e):
@@ -79,7 +82,10 @@ class Player(Body):
         elif e.type == SDL_KEYDOWN and e.key == SDLK_r:
             self.start_reload()
         elif e.type == SDL_KEYDOWN and e.key in (SDLK_1, SDLK_2):
-            self.selected = 0 if e.key == SDLK_1 else 1
+            slot = 0 if e.key == SDLK_1 else 1
+            if slot != self.selected:
+                sound.play('slot')
+            self.selected = slot
         elif e.type == SDL_KEYDOWN and e.key == SDLK_e:
             self.interact()
         elif e.type == SDL_KEYDOWN and e.key == SDLK_f:
@@ -135,6 +141,7 @@ class Player(Body):
             self.put_down(self.hands[self.selected], self.x, self.y)
             self.hands[self.selected] = None
         if action:
+            sound.play({'pickup': 'pickup', 'take': 'pickup', 'install': 'install', 'drop': 'drop'}[action])
             self.set_state('pickup')
 
     def pick_up(self, item):
@@ -183,12 +190,16 @@ class Player(Body):
         item, self.using = self.using, None
         if item is None or item not in self.hands:
             return
+        sound.play('eat')
         if item.is_fake or item.is_enemy_ui:
             self.hp = max(0, self.hp - EAT_AMOUNT)
             if self.hp <= 0:
                 self.fall()
+            else:
+                sound.play('hurt')
         else:
             self.hp = min(MAX_HP, self.hp + EAT_AMOUNT)
+            sound.play('heal')
         self.hands[self.hands.index(item)] = None
         item.destroy()
 
@@ -212,6 +223,7 @@ class Player(Body):
             return
         self.hands[self.hands.index(item)] = None
         item.destroy()
+        sound.play('throw')
         if self.facing in THROW_VIEWS:                 # 뻗은 손 위치에서 출발
             hand = self.x + THROW_VIEWS[self.facing][3]
         else:
@@ -230,11 +242,13 @@ class Player(Body):
     def start_reload(self):
         if self.reload_t <= 0 and self.ammo < MAX_AMMO:
             self.reload_t = RELOAD_TIME
+            sound.play('reload')
 
     def fire(self):
-        if self.busy() or self.reload_t > 0 or self.fire_cool > 0:
+        if self.busy() or self.fire_cool > 0:
             return
-        if self.ammo <= 0:
+        if self.reload_t > 0 or self.ammo <= 0:      # 장전 중이거나 탄이 없으면 공이만 '딸깍'
+            sound.play('dry')
             self.start_reload()
             return
         # 마우스 쪽으로 몸을 돌림 (32방향 중 가장 가까운 그림). 조준 방향은 늘 몸 가운데(총 높이)에서 마우스를 본 방향 하나로 정함:
@@ -269,6 +283,7 @@ class Player(Body):
         else:
             self.facing = 'right' if dx >= 0 else 'left'
         game_world.add_object(Bullet(gx, gy, angle), 1)
+        sound.play('shot')
         self.ammo -= 1
         self.fire_cool = FIRE_INTERVAL
         self.state, self.t = 'shoot', 0.0     # 쏘면 그 자리에 서서 사격 동작 (끝나야 다시 걸음)
@@ -288,6 +303,8 @@ class Player(Body):
             return False
         self.hp = max(0, self.hp - damage)
         self.hurt_t = HURT_INVINCIBLE
+        if self.hp > 0:
+            sound.play('hurt')
         low = 1 - min(1.0, self.hp / 60)                      # 체력이 낮을수록 세게 흔들림
         fx.shake(3 + damage * 0.15 + low * 5, 0.25 + low * 0.15)
         held = [i for i, h in enumerate(self.hands) if h is not None]
@@ -306,6 +323,8 @@ class Player(Body):
         self.invincible = False
         self.hurt_t = 0.0                     # 쓰러지는 동안은 깜빡이지 않게
         self.set_state('dead')
+        self.fell = False                     # 땅에 닿는 '쿵' 소리를 냈는지
+        sound.play('death')
 
     def start_dash(self):
         if self.state in ('dash', 'dead') or self.dash_cool > 0:
@@ -319,6 +338,7 @@ class Player(Body):
             self.facing = 'right' if dx > 0 else 'left'
         self.set_state('dash')
         self.invincible = True
+        sound.play('dash')
 
     def speed(self):
         """UI 를 많이 들수록 느려짐 (무게 패널티)"""
@@ -364,7 +384,12 @@ class Player(Body):
             self.reload_t -= dt
             if self.reload_t <= 0:
                 self.ammo = MAX_AMMO
+                sound.play('reload_done')
         if self.state == 'dead':                     # 쓰러진 뒤에는 동작만 재생
+            death = self.sprites['death']
+            if not self.fell and death.frame_at(self.t * DEATH_SPEED) >= FALL_FRAME:
+                self.fell = True
+                sound.play('fall')
             return
         if self.state == 'dash':
             self.try_move(self.dash_dir[0] * PLAYER_SPEED * DASH_SPEED * dt,
@@ -394,7 +419,10 @@ class Player(Body):
             n = math.hypot(dx, dy)
             v = self.speed()
             self.try_move(dx / n * v * dt, dy / n * v * dt)
+            before = self.walk_t
             self.walk_t += dt * WALK_CADENCE * v / PLAYER_SPEED   # 움직인 거리만큼 발걸음이 돎 (느려지면 발도 느리게)
+            if int(self.walk_t * 2) != int(before * 2):           # 한 바퀴에 두 걸음: 발이 땅에 닿을 때마다 모래 밟는 소리
+                sound.play('step')
             self.clamp_to_map()
             if dx:
                 self.facing = 'right' if dx > 0 else 'left'
