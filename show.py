@@ -3,6 +3,7 @@
 import math
 from pico2d import load_image, load_font
 import fx
+import sound
 import sheriff_sprites
 import enemy_sprites
 from text_util import center
@@ -53,11 +54,25 @@ class Show:
 
     def update(self):
         dt = fx.real_dt
-        self.t += dt
+        before, self.t = self.t, self.t + dt
+        # 장면에 맞춘 소리: 간판이 '툭' 닿는 순간(ease_out_back 이 처음 끝에 닿는 0.37 지점), 컷인 칼날·DUEL!
+        if self.boss:
+            self.cue(before, 0.0, 'boss_dodge')
+            self.cue(before, 0.55, 'duel')
+        else:
+            self.cue(before, 0.25, 'clear')
+            self.cue(before, 0.25 + 0.6 * 0.37, 'sign')
         if self.wanted_t is not None:
+            if self.wanted_t == 0.0:
+                sound.play('poster')
             self.wanted_t += dt
             if self.wanted_t > self.WANTED:
                 self.wanted_t = None
+
+    def cue(self, before, at, name):
+        """방금 프레임에 at 초를 지났으면 소리"""
+        if before <= at < self.t or (at == 0.0 and before == 0.0):
+            sound.play(name)
 
     # ---------- 그리기 ----------
     def draw_under(self):

@@ -5,6 +5,7 @@ import random
 import game_framework
 import camera
 import fx
+import sound
 from show import font as sized_font
 from text_util import outlined
 from config import SCREEN_W, SCREEN_H, MAX_HP, DANGER_HP
@@ -98,7 +99,11 @@ class HUD:
         self.alerts.append([text, color, time])
 
     def update(self):
+        beat_before = self.beat_phase()
         self.t += game_framework.frame_time
+        hp = self.player.hp
+        if 0 < hp <= DANGER_HP and self.beat_phase() < beat_before:   # 위험 상태: 화면이 두근거릴 때마다 심장 소리
+            sound.play('heartbeat')
         if self.show is not None:
             self.show.update()
         self.update_combo(fx.real_dt)
@@ -256,6 +261,8 @@ class HUD:
             return
         if sc.combo > self.combo_seen:
             self.combo_pop = 1.0                       # 숫자가 '통' 튐
+            if sc.combo >= 2 and self.shown_item('score') is not None:
+                sound.play('combo')
             if sc.combo_mult() > self.tier_seen:
                 self.tier_pop = 1.0                    # 배율 단계가 올라감
         elif sc.combo == 0 and self.combo_seen >= 3 and self.shown_item('score') is not None:
@@ -272,6 +279,7 @@ class HUD:
         self.combo_bits = [b for b in self.combo_bits if b[5] > 0]
 
     def break_combo(self, n):
+        sound.play('combo_break')
         x = SCREEN_W / 2 + 75 + 16
         y = SCREEN_H - 12 - 60
         for i, ch in enumerate(f'{n} COMBO'):
@@ -415,11 +423,14 @@ class HUD:
         else:
             self.small_font.draw(tx, mid - 21, '지금!', (255, 90, 70))
 
+    def beat_phase(self):
+        """심장 박동 한 번 안에서 어디쯤인지 0~1 (0 에서 '쿵'). 체력이 낮을수록 빨리 뜀"""
+        bpm = 70 + 80 * (1 - self.player.hp / DANGER_HP)
+        return (self.t * bpm / 60) % 1.0
+
     def heartbeat(self):
         """심장 박동 (0~1): 두 번 '쿵쿵' 뛰고 쉼. 체력이 낮을수록 빨리 뜀"""
-        hp = self.player.hp
-        bpm = 70 + 80 * (1 - hp / DANGER_HP)
-        u = (self.t * bpm / 60) % 1.0
+        u = self.beat_phase()
         return max(math.exp(-((u - 0.0) / 0.07) ** 2), 0.7 * math.exp(-((u - 0.22) / 0.07) ** 2))
 
     def draw_danger(self, with_edge):
