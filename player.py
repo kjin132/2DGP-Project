@@ -237,30 +237,30 @@ class Player(Body):
         if self.ammo <= 0:
             self.start_reload()
             return
-        # 마우스 쪽으로 몸을 돌림 (32방향 중 가장 가까운 그림), 그 그림의 총구에서 총알이 나감
+        # 마우스 쪽으로 몸을 돌림 (32방향 중 가장 가까운 그림). 조준 방향은 늘 몸 가운데(총 높이)에서 마우스를 본 방향 하나로 정함:
+        # 총구나 어깨에서 본 각도를 쓰면 마우스가 몸 가까이 있을 때 각도가 크게 틀어져, 가까이 쏠 때만 팔이 이상하게 꺾였음
         dx, dy = self.aim_x - self.x, self.aim_y - (self.y + GUN_HEIGHT)
+        if dx == 0 and dy == 0:
+            dx = 1 if self.facing != 'left' else -1
+        aim = math.atan2(dy, dx)
         n = sheriff_aim.DIRS
-        self.aim_dir = round(math.atan2(dy, dx) / (2 * math.pi / n)) % n
+        self.aim_dir = round(aim / (2 * math.pi / n)) % n
         k = CHAR_SCALE * self.sprites['aim'].size
         arm = sheriff_aim.ARM.get(self.aim_dir)
         if arm:
-            # 옆을 향한 그림: 팔을 어깨 축으로 돌려 총신이 마우스를 향하게 하고, 총알은 총신 방향 그대로 나감
+            # 옆을 향한 그림: 팔을 어깨 축으로 돌려 총신을 조준 방향과 나란하게, 총알은 총구에서 총신 방향 그대로
             (px, py), beta, (mx, my) = arm
             ax, ay = self.x + px * k, self.y + py * k
             b0 = math.radians(beta)
-            turn = _wrap(math.atan2(self.aim_y - ay, self.aim_x - ax) - b0)
-            for _ in range(4):                    # 총구가 어깨선보다 위에 있어서, 총구에서 본 각도로 몇 번 다시 맞춤
-                gx, gy = self.muzzle_after(ax, ay, mx, my, turn, k)
-                turn = _wrap(math.atan2(self.aim_y - gy, self.aim_x - gx) - b0)
-            turn = max(-ARM_MAX, min(ARM_MAX, turn))
+            turn = max(-ARM_MAX, min(ARM_MAX, _wrap(aim - b0)))
             gx, gy = self.muzzle_after(ax, ay, mx, my, turn, k)
             angle = b0 + turn
             self.arm_turn = turn
         else:
-            # 총이 화면 쪽·안쪽을 향한 그림(짧게 보임): 그 그림의 총구에서 마우스로
+            # 총이 화면 쪽·안쪽을 향한 그림(짧게 보임): 그 그림의 총구에서 조준 방향으로
             mx, my = sheriff_aim.MUZZLE[self.aim_dir]
             gx, gy = self.x + mx * k, self.y + my * k
-            angle = math.atan2(self.aim_y - gy, self.aim_x - gx)
+            angle = aim
             self.arm_turn = None
         self.shot_angle = angle
         # 사격이 끝난 뒤 서 있을 방향 (대기·걷기 그림은 앞·뒤·옆 네 방향)
