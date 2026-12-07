@@ -1,5 +1,5 @@
 소리 출처 (모두 CC0 — 출처 표시 의무 없음, 고마움의 표시로 적어 둠)
-잘라 내고 음량을 맞춘 것 말고는 바꾸지 않음. whistle.wav 만 맞는 소리가 없어 직접 합성.
+잘라 내고 음량을 맞춘 것 말고는 바꾸지 않음 (총소리 두 개는 아래 적은 대로 울림을 더함). whistle.wav 만 맞는 소리가 없어 직접 합성.
 
 배경음악
   music/title.ogg      The Cowboy's Theme          — Umplix, "Wild West Music" (opengameart.org/content/wild-west-music)
@@ -9,8 +9,8 @@
   music/clear.ogg      Wild West Stinger           — opengameart.org/content/wild-west-stinger-1
 
 효과음 (OpenGameArt CC0)
-  shot                 various-sound-effects-0 (snd_gunshot1)
-  boss_shot            150-combat-sound-effects (HeavyShot_01)
+  shot                 gunshots (Black Powder) — 실제 흑색화약 총 녹음 한 발에 낮은 울림과 짧은 메아리를 더함
+  boss_shot            gunshots (Unkown) — 실제 총 녹음 한 발에 더 낮고 긴 울림과 메아리를 더함
   reload               gun-reload-sounds (gunreload1)
   step0~3              water-splash-and-sand-footsteps (sand_footsteps)
   dash                 air-woosh-move
