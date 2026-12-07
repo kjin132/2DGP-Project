@@ -34,7 +34,7 @@ from thief_director import ThiefDirector
 import stages
 import camera
 import fx
-from config import SCREEN_H
+from config import SCREEN_H, PLAYER_SPEED, MINION_SPEED_MUL
 
 player = None
 background = None
@@ -352,6 +352,7 @@ def on_boss_summon(kind, x, y):
             m.last_seen = (player.x, player.y)
             m.face_toward(player.x - x, player.y - y)
             m.set_state('chase')
+    m.speed_cap = PLAYER_SPEED * MINION_SPEED_MUL      # 부하는 보안관보다 느림 (피해 다닐 수 있게)
     game_world.add_object(m, 1)
     Enemy.group.append(m)
     if kind == 'thief':

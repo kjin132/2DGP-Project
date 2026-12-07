@@ -30,6 +30,7 @@ class Enemy(Body):
     hp_frame = hp_fill = alarm = None
     winding_up = False      # 공격을 준비하는 중인지 (갱단원이 정함)
     DEATH_SOUND = 'enemy_death'
+    speed_cap = None        # 이보다 빨리 걷지 않음 (px/s). 두목이 부른 부하만 정함
     STEP_GAP = 0.3          # 걸을 때 발소리 간격 (초)
     step_t = 0.0
 
@@ -63,7 +64,10 @@ class Enemy(Body):
         """(tx, ty) 쪽으로 한 프레임 이동. 도착했으면 True"""
         dx, dy = tx - self.x, ty - self.y
         d = math.hypot(dx, dy)
-        v = (speed or self.speed()) * dt
+        v = speed or self.speed()
+        if self.speed_cap is not None:          # 쫓거나 도망칠 때 빨라지는 배율이 붙어도 이 속도까지만
+            v = min(v, self.speed_cap)
+        v *= dt
         if d <= max(v, 2):
             self.moving = not self.blocked(tx, ty)
             if self.moving:
