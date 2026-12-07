@@ -26,14 +26,15 @@ PICK_RANGE = 70            # E 키가 닿는 거리
 WEIGHT_SPEED = (1.0, 0.9, 0.75)   # 들고 있는 UI 0/1/2개일 때 이동 속도 배율 (PRD 2.2)
 
 # 플레이어 체력
-MAX_HP = 100
+MAX_HP = 150
 DANGER_HP = 30             # 이 아래면 위험 상태 (HP 바가 없으면 화면 가장자리가 붉어짐)
 HURT_INVINCIBLE = 0.8      # 맞은 뒤 잠깐 무적 (연속으로 맞지 않게)
 HURT_DROP_CHANCE = 0.15    # 맞으면 들고 있던 UI 하나를 떨어뜨릴 확률 (PRD 2.2)
-EAT_AMOUNT = 25            # UI 를 먹으면 회복(또는 적·가짜 UI 면 감소)하는 체력 (최대 체력의 25%)
+EAT_AMOUNT = 25            # UI 를 먹으면 회복(또는 적·가짜 UI 면 감소)하는 체력
 
 # 적 공통 (PRD 2.5)
 ENEMY_SPEED_MUL = 1.2      # 적은 보안관 기본 속도보다 빠름
+MINION_SPEED_MUL = 0.7     # 단, 두목이 휘파람으로 부른 부하는 어떤 걸음이든 보안관보다 느림 (UI 두 개 들었을 때 0.75 보다도)
 HIT_SLOW_MUL = 0.5         # 맞으면 잠시 느려짐
 HIT_SLOW_TIME = 1.5
 NOTICE_DIST = 220          # 이 거리 안에 들어와야 보안관을 알아채고 쫓기 시작 (월드 px, 화면 반쯤)
