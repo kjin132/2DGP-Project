@@ -9,8 +9,8 @@
   music/clear.ogg      Wild West Stinger           — opengameart.org/content/wild-west-stinger-1
 
 효과음 (OpenGameArt CC0)
-  shot                 gunshots (Black Powder) — 실제 흑색화약 총 녹음 한 발에 낮은 울림과 짧은 메아리를 더함
-  boss_shot            gunshots (Unkown) — 실제 총 녹음 한 발에 더 낮고 긴 울림과 메아리를 더함
+  shot                 western-fps-2d (gun-1, Superpowers) — 서부극 게임용 리볼버 한 발에 낮은 '쿵'과 메아리를 더함
+  boss_shot            gunshot-sound-effect (gunshot) — 한 발에 낮은 '쿵'과 메아리를 더함
   reload               gun-reload-sounds (gunreload1)
   step0~3              water-splash-and-sand-footsteps (sand_footsteps)
   dash                 air-woosh-move
