@@ -9,6 +9,7 @@ import sheriff_sprites
 import sheriff_aim
 import shadow
 import sound
+import juice
 from bullet import Bullet
 from thrown_ui import ThrownUI
 from body import Body
@@ -284,6 +285,8 @@ class Player(Body):
             self.facing = 'right' if dx >= 0 else 'left'
         game_world.add_object(Bullet(gx, gy, angle), 1)
         sound.play('shot')
+        if juice.CAMERA_KICK and juice.motion():           # 화면이 쏘는 반대쪽으로 살짝 밀렸다 돌아옴
+            fx.kick(-math.cos(angle) * juice.KICK_PX, -math.sin(angle) * juice.KICK_PX, juice.KICK_TIME)
         self.ammo -= 1
         self.fire_cool = FIRE_INTERVAL
         self.state, self.t = 'shoot', 0.0     # 쏘면 그 자리에 서서 사격 동작 (끝나야 다시 걸음)
