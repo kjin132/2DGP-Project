@@ -9,12 +9,14 @@ _shakes = []         # [세기(px), 남은 시간, 전체 시간]
 _rumble = 0.0        # 이번 프레임만의 잔떨림 (기 모으기처럼 계속될 때 매 프레임 부름)
 _slow = []           # [배속, 남은 시간]
 _freeze = 0.0        # 남은 멈춤 시간
+_kicks = []          # 방향 있는 반동 [dx, dy, 남은 시간, 전체 시간] (쏠 때 화면이 한쪽으로 밀렸다 돌아옴)
 
 
 def reset():
     global _rumble, _freeze
     _shakes.clear()
     _slow.clear()
+    _kicks.clear()
     _rumble = 0.0
     _freeze = 0.0
 
@@ -31,6 +33,11 @@ def shake_at(x, y, amp, time, reach=700):
     k = max(0.0, 1 - d / reach)
     if k > 0:
         shake(amp * (0.35 + 0.65 * k), time)
+
+
+def kick(dx, dy, time):
+    """화면을 (dx, dy) 월드 px 만큼 밀었다가 time 초 동안 되돌림 (무작위 흔들림과 달리 방향이 있음)"""
+    _kicks.append([dx, dy, time, time])
 
 
 def rumble(amp):
@@ -66,6 +73,9 @@ def update(dt):
     for s in _shakes:
         s[1] -= dt
     _shakes[:] = [s for s in _shakes if s[1] > 0]
+    for k in _kicks:
+        k[2] -= dt
+    _kicks[:] = [k for k in _kicks if k[2] > 0]
     for s in _slow:
         s[1] -= dt
     _slow[:] = [s for s in _slow if s[1] > 0]
@@ -78,6 +88,9 @@ def offset():
     amp = sum(a * (left / total) for a, left, total in _shakes) + _rumble
     _rumble = 0.0
     amp = min(amp, 14)
+    kx = sum(dx * (left / total) ** 2 for dx, dy, left, total in _kicks)     # 처음엔 빨리, 끝에 천천히 돌아옴
+    ky = sum(dy * (left / total) ** 2 for dx, dy, left, total in _kicks)
     if amp < 0.3:
-        return 0, 0
-    return int(round(random.uniform(-amp, amp))), int(round(random.uniform(-amp, amp) * 0.8))
+        return int(round(kx)), int(round(ky))
+    return (int(round(random.uniform(-amp, amp) + kx)),
+            int(round(random.uniform(-amp, amp) * 0.8 + ky)))
