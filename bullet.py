@@ -60,6 +60,7 @@ class Bullet:
         for e in Bullet.targets:
             if e.alive and e.hit_by_point(self.x, self.y):
                 sound.play_at('bullet_flesh', self.x, self.y)
+                e.hit_angle = self.angle               # 넉백 방향 (연출용)
                 e.take_hit(BULLET_DAMAGE)
                 self.remove()
                 return True

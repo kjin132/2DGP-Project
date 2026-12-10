@@ -9,6 +9,7 @@ import shadow
 import enemy_sprites
 import pathfind
 import sound
+import juice
 from pico2d import load_image
 from body import Body
 from config import CHAR_SCALE, PLAYER_SPEED, ENEMY_SPEED_MUL, VIEW_ANGLE, HIT_SLOW_MUL, HIT_SLOW_TIME
@@ -31,6 +32,12 @@ class Enemy(Body):
     winding_up = False      # 공격을 준비하는 중인지 (갱단원이 정함)
     DEATH_SOUND = 'enemy_death'
     speed_cap = None        # 이보다 빨리 걷지 않음 (px/s). 두목이 부른 부하만 정함
+    hit_angle = None        # 방금 맞은 방향 (총알·던진 UI 가 채움, 넉백용)
+    white_t = 0.0           # 하얗게 번쩍이는 남은 시간
+    flash_cd = 0.0          # 다시 번쩍일 수 있기까지 남은 시간
+    knock = None            # 넉백 [dx, dy, 지난 시간, 전체 시간]
+    KNOCK_MUL = 1.0         # 넉백 배율 (덩치가 크면 작게)
+    KILL_SHAKE = True       # 처치할 때 화면을 짧게 흔들지 (두목은 따로 크게 흔듦)
     STEP_GAP = 0.3          # 걸을 때 발소리 간격 (초)
     step_t = 0.0
 
@@ -143,11 +150,44 @@ class Enemy(Body):
         self.roll_enemy_ui()
         self.hp -= damage
         if self.hp <= 0:
+            self.juice_hit(True)
             self.die()
             return
+        self.juice_hit(False)
         sound.play_at('enemy_hurt', self.x, self.y)
         self.slow_t = HIT_SLOW_TIME           # 맞으면 1.5초 동안 절반 속도 (PRD 2.5)
         self.flash_t = 0.12
+
+    def juice_hit(self, killed):
+        """맞은 순간 연출: 하얗게 번쩍임, 넉백, 처치면 더 길게·멀리 + 짧은 흔들림 (규칙은 그대로)"""
+        a, self.hit_angle = self.hit_angle, None
+        big = killed and juice.KILL_FX
+        if juice.FLASH and (big or self.flash_cd <= 0):
+            self.white_t = juice.KILL_FLASH_TIME if big else juice.FLASH_TIME
+            self.flash_cd = juice.FLASH_GAP
+        if juice.KNOCKBACK and a is not None:
+            d, t = (juice.KILL_KNOCK_PX, juice.KILL_KNOCK_TIME) if big else (juice.KNOCK_PX, juice.KNOCK_TIME)
+            d *= self.KNOCK_MUL
+            self.knock = [math.cos(a) * d, math.sin(a) * d, 0.0, t]
+        if big and self.KILL_SHAKE and juice.motion():
+            fx.shake_at(self.x, self.y, juice.KILL_SHAKE_PX, juice.KILL_SHAKE_TIME)
+
+    def update_juice(self, dt):
+        self.white_t = max(0.0, self.white_t - dt)
+        self.flash_cd = max(0.0, self.flash_cd - dt)
+        if self.knock:                                # 처음엔 빠르게 밀리다 멈춤 (벽은 뚫지 않음)
+            kx, ky, t0, total = self.knock
+            t1 = min(total, t0 + dt)
+            f = juice.ease_out(t1 / total) - juice.ease_out(t0 / total)
+            self.try_move(kx * f, ky * f)
+            self.knock[2] = t1
+            if t1 >= total:
+                self.knock = None
+
+    def draw_white(self, sheet, frame, sx, sy, scale, flip, alpha=1.0):
+        """맞은 순간 몸 전체를 흰 실루엣으로 덧그림"""
+        if self.white_t > 0:
+            juice.draw_white(sheet, frame, sx, sy, scale, flip, juice.FLASH_ALPHA * alpha)
 
     def roll_enemy_ui(self):
         """맞을 때마다 5% 확률로 아직 안 나온 적 UI 하나를 옆 바닥에 떨어뜨림"""
@@ -192,6 +232,7 @@ class Enemy(Body):
         self.t += dt
         self.slow_t = max(0.0, self.slow_t - dt)
         self.flash_t = max(0.0, self.flash_t - dt)
+        self.update_juice(dt)
         if self.state == 'dead':
             death = self.sprites['death']
             if self.t > death.duration + self.CORPSE_TIME:
@@ -232,11 +273,14 @@ class Enemy(Body):
                 sheet.image.opacify(fade)
         else:
             shadow.draw(sx, sy + 2, 46 * camera.Z)
-        if self.flash_t > 0:
+        soft = self.flash_t > 0 and not (juice.FLASH and juice.can_flash())   # 흰 번쩍임을 못 쓰면 예전처럼 반투명
+        if soft:
             sheet.image.opacify(0.45)
-        sheet.draw(self.frame(sheet), sx, sy, CHAR_SCALE * camera.Z, flip)
-        if self.flash_t > 0 or fade < 1:
+        frame = self.frame(sheet)
+        sheet.draw(frame, sx, sy, CHAR_SCALE * camera.Z, flip)
+        if soft or fade < 1:
             sheet.image.opacify(1.0)
+        self.draw_white(sheet, frame, sx, sy, CHAR_SCALE * camera.Z, flip, fade)
         top = sy + 84 * camera.Z                  # 머리 바로 위
         if self.carried is not None:              # 들고 있는 UI 를 머리 위에 (누가 가져갔는지 보이게)
             self.carried.draw_at(sx, top, ground=False)

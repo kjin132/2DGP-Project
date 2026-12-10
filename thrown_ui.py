@@ -46,6 +46,7 @@ class ThrownUI:
                 break
         if hit:
             sound.play_at('bullet_flesh', self.x, self.y, 1.3)
+            hit.hit_angle = math.atan2(self.vy, self.vx)   # 넉백 방향 (연출용)
             hit.take_hit(THROW_DAMAGE)
             fx.shake(7, 0.3)                          # 던진 UI 가 적에게 '쾅'
         wall = ThrownUI.collision is not None and ThrownUI.collision.blocks_bullet(self.x, self.y)

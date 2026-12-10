@@ -19,6 +19,7 @@ import camera
 import fx
 import shadow
 import sound
+import juice
 from pico2d import load_image
 from body import Body
 from bullet import Bullet
@@ -57,6 +58,8 @@ class Boss(Enemy):
     show_phase = staticmethod(lambda: False)   # 보스 페이즈 표시기가 켜져 있는지, play_mode 가 채워 줌
     aim_mark = None
     DEATH_SOUND = 'boss_death'
+    KNOCK_MUL = 0.35           # 덩치가 커서 덜 밀림
+    KILL_SHAKE = False         # 쓰러질 때는 die() 에서 길게 크게 흔듦
     STEP_GAP = 0.42            # 덩치가 커서 발걸음이 느림
     charge_ch = -1             # 기 모으는 소리가 나는 채널
 
@@ -152,8 +155,10 @@ class Boss(Enemy):
         self.hp -= damage
         self.flash_t = 0.12
         if self.hp <= 0:
+            self.juice_hit(True)
             self.die()
             return
+        self.juice_hit(False)
         chance = BOSS_DROP_CHANCE * (5 if damage >= 30 else 1)     # 던진 UI 에 맞으면 훨씬 잘 떨어뜨림
         if self.stolen and random.random() < chance:
             self.drop_one()
@@ -549,11 +554,14 @@ class Boss(Enemy):
         sheet, flip = self.sheet()
         if self.state != 'dead':
             shadow.draw(sx, sy + 2, 60 * camera.Z)
-        if self.flash_t > 0:
+        soft = self.flash_t > 0 and not (juice.FLASH and juice.can_flash())   # 흰 번쩍임을 못 쓰면 예전처럼 반투명
+        if soft:
             sheet.image.opacify(0.45)
-        sheet.draw(self.frame(sheet), sx, sy, self.sprite_scale() * camera.Z, flip)
-        if self.flash_t > 0:
+        frame = self.frame(sheet)
+        sheet.draw(frame, sx, sy, self.sprite_scale() * camera.Z, flip)
+        if soft:
             sheet.image.opacify(1.0)
+        self.draw_white(sheet, frame, sx, sy, self.sprite_scale() * camera.Z, flip)
         top = sy + 104 * camera.Z
         for i, it in enumerate(self.stolen):              # 빼앗은 UI 가 머리 위에서 빙빙 돔
             a = self.t * 1.6 + i * math.tau / len(self.stolen)
